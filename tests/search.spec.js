@@ -5,7 +5,7 @@ const { open, axe } = require('./helpers');
 const CASES = [
   ['en', 'dual credit', '/academics/#dual'],
   ['en', 'I-20', '#international'],
-  ['ko', '채플', '/#story'],
+  ['ko', '채플', '/student-life/#chapel'], // the section whose eyebrow is the topic
   ['ko', '이중 학점', '/academics/#dual'],
   ['zh', '双学分', '/academics/#dual'],
   ['es', 'credito dual', '/academics/#dual'] // accent-insensitive: matches "Crédito"

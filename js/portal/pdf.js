@@ -16,20 +16,10 @@ function loadPdfLib() {
   return pdfLibLoading;
 }
 
-// the crest (#crest SVG symbol) rendered to PNG for the letterhead and the seal
-function crestPng(scale = 6) {
-  const sym = document.getElementById('crest');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 52" width="${44 * scale}" height="${52 * scale}">${sym.innerHTML}</svg>`;
-  return new Promise((res, rej) => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas'); c.width = 44 * scale; c.height = 52 * scale;
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      c.toBlob(b => b ? b.arrayBuffer().then(res, rej) : rej(new Error('crest render failed')), 'image/png');
-    };
-    img.onerror = rej;
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  });
+// the school's crest (img/crest.png, 140x200) for the letterhead and the seal
+const CREST_RATIO = 140 / 200;
+function crestPng() {
+  return fetch('../img/crest.png').then(r => { if (!r.ok) throw new Error('crest load failed'); return r.arrayBuffer() });
 }
 
 async function buildDocPdf(c) {
@@ -49,7 +39,7 @@ async function buildDocPdf(c) {
 
   // letterhead
   const crest = await doc.embedPng(await crestPng());
-  page.drawImage(crest, { x: L, y: y - 40, width: 34, height: 40 });
+  page.drawImage(crest, { x: L, y: y - 40, width: 40 * CREST_RATIO, height: 40 });
   page.drawText(c.school, { x: L + 46, y: y - 16, size: 13, font: F.sansB, color: navy });
   page.drawText(c.address, { x: L + 46, y: y - 31, size: 8.5, font: F.sans, color: muted });
   y -= 54;
@@ -102,7 +92,7 @@ async function buildDocPdf(c) {
   page.drawText(c.signerLine, { x: L, y: sigY - 24, size: 8.5, font: F.sans, color: muted });
   const cx = R - 52, cy = sigY + 10;
   page.drawCircle({ x: cx, y: cy, size: 46, borderColor: gold, borderWidth: 1.5 });
-  page.drawImage(crest, { x: cx - 10, y: cy + 6, width: 20, height: 24 });
+  page.drawImage(crest, { x: cx - 12 * CREST_RATIO, y: cy + 6, width: 24 * CREST_RATIO, height: 24 });
   [['OFFICIAL SEAL', 6.5, cy - 8], ['CORNERSTONE', 6.5, cy - 17], ['· 2002 ·', 6.5, cy - 26]].forEach(([s, z, yy]) =>
     page.drawText(s, { x: cx - F.sansB.widthOfTextAtSize(s, z) / 2, y: yy, size: z, font: F.sansB, color: gold }));
 

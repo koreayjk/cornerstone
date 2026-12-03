@@ -99,12 +99,12 @@ test('visit section links to map directions', async ({ page }) => {
 test('student life: gallery filters and opens photos in the viewer', async ({ page }) => {
   await open(page, 'student-life/', 'ko');
   const items = page.locator('#gal .gi');
-  await expect(items).toHaveCount(69);
+  await expect(items).toHaveCount(108);
   await page.click('.gfilter [data-f="athletics"]');
   await expect(page.locator('.gfilter [data-f="athletics"]')).toHaveAttribute('aria-pressed', 'true');
   const shown = await page.locator('#gal .gi:not([hidden])').count();
   expect(shown).toBeGreaterThan(5);
-  expect(shown).toBeLessThan(69);
+  expect(shown).toBeLessThan(108);
   await page.locator('#gal .gi:not([hidden])').first().click();
   const lb = page.locator('#lb');
   await expect(lb).toBeVisible();

@@ -35,8 +35,8 @@ const Search = (() => {
         c.querySelectorAll('br,p,div,h1,h2,h3,h4,li,span,small,b').forEach(n => n.after(' '));
         const text = c.textContent.replace(/\s+/g, ' ').trim();
         if (!text) continue;
-        const h = c.querySelector('h1,h2,h3');
-        out.push({ page: tr(p.key, p.label), url: root + p.path + (lastId && lastId !== 'top' ? '#' + lastId : ''), heading: h ? h.textContent.replace(/\s+/g, ' ').trim() : tr(p.key, p.label), text, ftext: fold(text), fhead: fold(h ? h.textContent : '').join('') });
+        const h = c.querySelector('h1,h2,h3'), eb = c.querySelector('.eyebrow');
+        out.push({ page: tr(p.key, p.label), url: root + p.path + (lastId && lastId !== 'top' ? '#' + lastId : ''), heading: h ? h.textContent.replace(/\s+/g, ' ').trim() : tr(p.key, p.label), text, ftext: fold(text), fhead: fold((eb ? eb.textContent + ' ' : '') + (h ? h.textContent : '')).join('') });   // the eyebrow names the topic, so it counts as heading text
       }
     }
     index = out; indexLang = lang;

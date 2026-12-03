@@ -100,7 +100,7 @@ Tuition, Handbook, Supply Lists, Uniforms, Board, Field Trips and Fundraisers co
   - `.rv` reveal on scroll.
   - Respect `prefers-reduced-motion`.
 - **Components**: pill buttons, 22–28px radius tiles, a horizontal snap scroller for school divisions, and a thin translucent fixed nav (52px).
-- **Logo**: the school's seal is a black shield with a gold budded (botonnée) cross. The site currently uses an SVG redraw (`#crest` symbol). Swap in the official logo file when the school provides it.
+- **Logo**: the official seal (sent by the school, 2026-12) is a white shield with a black border and a gold budded cross inside the words CORNERSTONE CHRISTIAN ACADEMY. `img/crest.png` (shield + cross cut from the seal, transparent) is shown through the `#crest` SVG symbol (nav, portal, emails, PDF letterhead); `img/seal-240.webp` is the full seal in the footer; the favicon and app icons are built from the crest.
 - **Mobile first**: test at 390px. Nothing may overflow horizontally. The portal uses a bottom tab bar on mobile.
 - **Language**: the public site and the portal both support **English / Korean / Chinese (Simplified) / Spanish** (`en`, `ko`, `zh`, `es`), with a picker in the site nav and the portal top bar. The choice is shared (localStorage `cca.lang`). English stays in the HTML as the default; translations live in `js/i18n/<lang>.json` (site) and `js/portal/i18n/<lang>.json` (portal), and every dictionary must keep the same keys as its `en.json`. Proper names (school name, Cognia, SACS, TCAL, Blinn College, Texas A&M…) stay in English. Many international families are Korean; Spanish serves local Texas families.
 
@@ -108,7 +108,7 @@ Tuition, Handbook, Supply Lists, Uniforms, Board, Field Trips and Fundraisers co
 
 - Full name: Brazos Valley Cornerstone Christian Academy. Mascot: **Cougars**. Colors: black and gold.
 - 3200 Cavitt Avenue, Bryan, TX 77801 (meets in the Cavitt Church of Christ building) · (979) 694-8200 · office@bvcca.com
-- Mission: students "grow in wisdom and stature, and in favor with God and man." The site uses **Luke 2:52 ESV** wording: "And Jesus increased in wisdom and in stature and in favor with God and man." Use the **ESV** for all Scripture in English. In translations use: Korean 개역개정, Chinese 和合本 (CUV), Spanish RVR1960 <!-- VERIFY: confirm versions with the school -->.
+- Mission: students "grow in wisdom and stature, and in favor with God and man." The school uses the **NIV** (its Bible classes teach from it; confirmed 2026-12): Luke 2:52 reads "And Jesus grew in wisdom and stature, and in favor with God and man." Use the **NIV** for all Scripture in English. In translations keep Korean 개역개정, Chinese 和合本 (CUV), Spanish RVR1960 <!-- VERIFY: confirm versions with the school -->.
 - History:
   - July 2001: about 40 Christians met to start the school.
   - August 18, 2002: opened with 11 kindergarten and pre-K students.
@@ -131,9 +131,12 @@ Tuition, Handbook, Supply Lists, Uniforms, Board, Field Trips and Fundraisers co
   - **Free 3-day trial**.
 - Athletics: Lady Cougars are back-to-back TCAL Class 2A state champions (2022, 60–30 over Marshall Christian). Sports: basketball, volleyball, football, cheer, baseball, track & field (some offered with BVCHEA).
 - Student life: Cool Cougar of the Week, the Bee Kind People Project, the Bob & JoAnn Walker Day of Service (January), Messiah's Ranch, and PACK (Parent Association of Cornerstone Kids).
-- From the 2026-27 Student Handbook: school day 8:00 AM–3:15 PM (K–5 core until 1:45 PM); doors open 7:30 AM; drop-off/pick-up on Willow Street; extended care 3:30–5:30 PM at $7.50/hour; Board: Trey Marchbanks (President), Clay Bassham (Vice-President), Joe Hays, Meriden Warden, Marcia Crouch.
-- Tuition 2026-27 (school's tuition sheet): registration $350 (Plan I) / $300 (Plan II) / $175 (Plan III); 5% discount for a year paid in advance, 4% for a semester (deadline August 1). The footnotes for Plan II "*" and Plan III "**" are unknown <!-- VERIFY -->.
-- The 2026-27 application form lists bvccaoffice@gmail.com, while the site uses office@bvcca.com <!-- VERIFY: which address the office wants published -->.
+- From the 2026-27 Student Handbook: school day 8:00 AM–3:15 PM (K–5 core until 1:45 PM); doors open 7:30 AM; drop-off/pick-up on Willow Street; extended care 3:30–5:30 PM at $7.50/hour; Board (current list from the school, 2026-12): Trey Marchbanks, Ph.D. (President), Clay Bassham, Ed.D. (Vice-President), Marcia Crouch, Meridon Warden; board photos to come.
+- Tuition 2026-27 (school's tuition sheet): registration $350 (Plan I) / $300 (Plan II) / $175 (Plan III); 5% discount for a year paid in advance, 4% for a semester (deadline August 1). Plan II is mornings 8:00–1:45 for K–5 only; Plan III is priced per class (homeschool). Siblings: 25% off the second child, 50% off each additional child. Office hours Mon–Fri 7:30 AM–3:30 PM. The brochure's $937.35/10 mo (grades 6–12) and $728.08/12 mo (K) disagree with the sheet; the site uses the sheet, whose figures match the yearly totals <!-- VERIFY -->.
+- Email: office@bvcca.com (the 2026-27 tuition brochure confirms it; the application form's bvccaoffice@gmail.com is not published).
+- Grading (sent by the school, 2026-12): grades 6–12 weight major grades 60% / teacher discretion 40%; GPA on a 5.0 scale for AP, honors and dual credit, 4.0 regular, 3.5 remedial.
+- Parent texts go through Remind (rmd.at/bc566, or text @bc566 to 81010). Uniforms: Lands' End or M & M Apparel (College Station); the school does not sell them.
+- School photos 2026-27: shared Google Drive folder from the school (first day of school, Grandparents Day, See You at the Pole, science experiments, Spirit Week, Veterans Day, staff photos without names). Files download directly with `https://drive.usercontent.google.com/download?id=<id>&export=download`.
 - International: SEVP-certified, issues Form I-20 for F-1 students.
 - **Do not invent** numbers, testimonials, staff names or awards. Mark anything unverified with `<!-- VERIFY -->` and list it in the PR or commit message.
 

@@ -71,7 +71,8 @@ const Layout = (() => {
   addEventListener('keydown', e => {
     if (e.key === '/' && !e.metaKey && !e.ctrlKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { e.preventDefault(); openSearch() }
   });
-  const crest = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="crest" viewBox="0 0 44 52"><path d="M3 4 H41 V22 C41 36 32 45 22 50 C12 45 3 36 3 22 Z" fill="#111113" stroke="#E3C46E" stroke-width="1.8"/><g fill="#E3C46E"><rect x="20.2" y="9" width="3.6" height="33"/><rect x="11" y="17.2" width="22" height="3.6"/><circle cx="22" cy="8.6" r="2.6"/><circle cx="19.6" cy="11" r="1.7"/><circle cx="24.4" cy="11" r="1.7"/><circle cx="10.6" cy="19" r="2.6"/><circle cx="13" cy="16.6" r="1.7"/><circle cx="13" cy="21.4" r="1.7"/><circle cx="33.4" cy="19" r="2.6"/><circle cx="31" cy="16.6" r="1.7"/><circle cx="31" cy="21.4" r="1.7"/><circle cx="22" cy="42.4" r="2.6"/><circle cx="19.6" cy="40" r="1.7"/><circle cx="24.4" cy="40" r="1.7"/></g></symbol></defs></svg>`;
+  // the school's official crest (shield + budded cross), cut from the seal; every <use href="#crest"> shows it
+  const crest = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="crest" viewBox="0 0 140 200"><image href="${root}img/crest.png" width="140" height="200"/></symbol></defs></svg>`;
 
   function top() {
     const menu = MENU.map(m => `<div class="mi${m.id === page ? ' on' : ''}"><a class="mt" href="${href(m)}"${m.id === page ? ' aria-current="page"' : ''}>${lbl('m.' + m.id, m.label)}</a>
@@ -115,7 +116,7 @@ ${mob}<div class="mg"><a class="mgt" href="${root}portal/" style="color:var(--go
     const explore = MENU.map(m => `<li><a href="${href(m)}" data-i18n="m.${m.id}">${esc(m.label)}</a></li>`).join('');
     document.getElementById('layout-bottom').outerHTML = `<footer><div class="wrap">
 <div class="fg">
-<div><a class="brand" href="${root}" style="color:#1d1d1f"><svg><use href="#crest"/></svg>Cornerstone Christian Academy</a><p style="margin-top:12px;line-height:1.6">Brazos Valley Cornerstone Christian Academy<br><span data-i18n="foot.tagline">Christ-centered · Biblically based · K–12</span></p></div>
+<div><img class="seal" src="${root}img/seal-240.webp" width="72" height="71" alt="Cornerstone Christian Academy seal" loading="lazy"><a class="brand" href="${root}" style="color:#1d1d1f;margin-top:14px">Cornerstone Christian Academy</a><p style="margin-top:12px;line-height:1.6">Brazos Valley Cornerstone Christian Academy<br><span data-i18n="foot.tagline">Christ-centered · Biblically based · K–12</span></p></div>
 <div><h2 data-i18n="foot.visit">Visit</h2><ul><li><a href="https://www.google.com/maps/dir/?api=1&amp;destination=3200+Cavitt+Avenue%2C+Bryan%2C+TX+77801" target="_blank" rel="noopener">3200 Cavitt Avenue<br>Bryan, Texas 77801</a></li><li><a href="tel:9796948200">(979) 694-8200</a></li><li><a href="mailto:office@bvcca.com">office@bvcca.com</a></li></ul></div>
 <div><h2 data-i18n="foot.explore">Explore</h2><ul>${explore}</ul></div>
 <div><h2 data-i18n="foot.families">Families</h2><ul><li><a href="${root}portal/" data-i18n="nav.portal">Family Portal</a></li><li><a href="${root}portal/" data-i18n="foot.docs">Request documents</a></li><li><a href="${root}about/#pack">PACK</a></li><li><a href="#" onclick="toast(t('foot.giveToast'));return false" data-i18n="foot.give">Give</a></li></ul></div>

@@ -69,7 +69,7 @@ test('calendar exports a valid .ics file', async ({ page }, info) => {
   expect(/[^\r]\n/.test(txt), 'CRLF line endings only').toBe(false);
   expect(Math.max(...lines.map(l => Buffer.byteLength(l))), 'lines folded at 75 octets').toBeLessThanOrEqual(75);
   expect(lines[0]).toBe('BEGIN:VCALENDAR');
-  expect((txt.match(/BEGIN:VEVENT/g) || []).length).toBe(13);
+  expect((txt.match(/BEGIN:VEVENT/g) || []).length).toBe(23);
   expect(txt).toContain('BEGIN:VTIMEZONE');
   expect(txt).toContain('SUMMARY:성탄 프로그램');
   expect(txt).toContain('DTSTART;VALUE=DATE:20270315');
@@ -359,4 +359,17 @@ test('admissions pipeline enrolls a family; attendance alerts follow the handboo
   await expect(page.locator('.att-t tr', { hasText: 'Emma Johnson' })).toContainText('At limit');
   await page.locator('.att-t tr', { hasText: 'Emma Johnson' }).getByRole('button', { name: 'Notice to family' }).click();
   await expect(page.locator('#doc')).toContainText('lose credit after 10 absences');
+});
+
+test('portal calendar: month grid with no-school, early-release and Saturday days', async ({ page }) => {
+  await page.goto('portal/');
+  await page.waitForFunction(() => typeof enter === 'function' && typeof I18N !== 'undefined' && I18N.lang);
+  await page.evaluate(() => { enter('parent'); S.calMonth = '2026-11'; go('cal') });
+  await expect(page.locator('.pcal-head h3')).toHaveText('November 2026');
+  await expect(page.locator('.pcal td.k-off')).toHaveCount(5);
+  await page.click('.pcal-nav[data-step="1"]');
+  await expect(page.locator('.pcal-head h3')).toHaveText('December 2026');
+  await expect(page.locator('.pcal td.k-sat')).toHaveCount(2);
+  await expect(page.locator('.pcal td.k-early span')).toHaveText('18');
+  await expect(page.locator('.cal p')).toHaveCount(5);
 });

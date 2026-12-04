@@ -578,5 +578,12 @@
   "attn.hs": "{name} tiene {n} ausencias este semestre. Según el manual, los estudiantes de preparatoria pierden el crédito tras {limit} ausencias en un semestre.",
   "attn.k8": "{name} tiene {n} ausencias este año escolar. Según el manual, con más de {limit} ausencias podría no ser promovido.",
   "attn.tardy": "{name} tiene {n} retardos injustificados este semestre.",
-  "attn.p2": "Comuníquese con la oficina al (979) 694-8200 para ayudarle, incluida la escuela sabatina para recuperar días."
+  "attn.p2": "Comuníquese con la oficina al (979) 694-8200 para ayudarle, incluida la escuela sabatina para recuperar días.",
+  "cal.prev": "Mes anterior",
+  "cal.next": "Mes siguiente",
+  "cal.k.off": "Sin clases",
+  "cal.k.early": "Salida a la 1:00 PM",
+  "cal.k.sat": "Escuela sabatina",
+  "cal.k.event": "Eventos escolares",
+  "cal.none": "No hay eventos escolares este mes."
 }

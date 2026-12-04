@@ -325,3 +325,38 @@ test('office: a new student joins billing; settings, extra charges, late fees, s
   await page.evaluate(() => { closeModal(); return openReminders(['Martinez']) });
   await expect(page.locator('#doc .rem-i')).toContainText('Recordatorio de colegiatura');
 });
+
+test('admissions pipeline enrolls a family; attendance alerts follow the handbook limits', async ({ page }, info) => {
+  await open(page, 'portal/', 'en');
+  await page.evaluate(() => { enter('admin'); go('students'); offTab('adm') });
+  if (info.project.name === 'desktop') expect(await axe(page)).toEqual([]);
+  expect(await layoutIssues(page)).toEqual([]);
+  // a new inquiry moves through trial, application and interview, then enrolls
+  await page.click('text=Add inquiry');
+  await page.fill('.off-new input[name=name]', 'Grace Turner');
+  await page.selectOption('.off-new select[name=grade]', '3');
+  await page.fill('.off-new input[name=family]', 'Turner');
+  await page.fill('.off-new input[name=guardian]', 'Kate Turner');
+  await page.click('.off-new button:has-text("Save")');
+  const card = () => page.locator('.adm-card', { hasText: 'Grace Turner' });
+  for (const step of ['Start trial', 'Application received', 'Schedule interview', 'Enroll']) await card().getByRole('button', { name: step }).click();
+  await expect(page.locator('.adm-col', { hasText: 'Enrolled' }).locator('.adm-card', { hasText: 'Grace Turner' })).toHaveCount(1);
+  // the new student appears in records and in tuition, billed from this month (not back to August)
+  await page.evaluate(() => offTab('records'));
+  await expect(page.locator('.off-t tr', { hasText: 'Grace Turner' })).toHaveCount(1);
+  await page.evaluate(() => go('fin'));
+  const gt = page.locator('.fin-t tr', { hasText: 'Grace Turner' }).first();
+  await expect(gt).toContainText('$955.37');
+  await expect(gt).not.toHaveClass(/st-overdue/);
+  // attendance: Noah is at the tardy limit, Emma (grade 11) is close to 10 absences; one more absence puts her at the limit
+  await page.evaluate(() => { go('students'); offTab('att') });
+  if (info.project.name === 'desktop') expect(await axe(page)).toEqual([]);
+  await expect(page.locator('.att-t tr', { hasText: 'Noah Williams' })).toContainText('At limit');
+  const emma = page.locator('.att-t tr', { hasText: 'Emma Johnson' });
+  await expect(emma).toContainText('Watch');
+  await emma.getByRole('button', { name: '+ Absence' }).click();
+  await emma.getByRole('button', { name: '+ Absence' }).click();
+  await expect(page.locator('.att-t tr', { hasText: 'Emma Johnson' })).toContainText('At limit');
+  await page.locator('.att-t tr', { hasText: 'Emma Johnson' }).getByRole('button', { name: 'Notice to family' }).click();
+  await expect(page.locator('#doc')).toContainText('lose credit after 10 absences');
+});

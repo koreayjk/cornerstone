@@ -95,7 +95,7 @@ function offSave(e, id) {
   let s = id && S.fin.students.find(x => x.id === id);
   if (!s) {
     const next = Math.max(...S.fin.students.map(x => parseInt(x.id.slice(1), 10))) + 1;
-    s = { id: 'S' + next, disc: [], extras: [], plan: f.get('plan'), schedule: f.get('schedule'), docs: [] };
+    s = { id: 'S' + next, disc: [], extras: [], plan: f.get('plan'), schedule: f.get('schedule'), docs: [], start: today() };
     S.fin.students.push(s);
   }
   s.name = String(f.get('name')).trim(); s.grade = parseInt(f.get('grade'), 10); s.family = String(f.get('family')).trim();

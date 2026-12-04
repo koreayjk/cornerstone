@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 
 const LANGS = ['en', 'ko', 'zh', 'es'];
-const PAGES = ['', 'about/', 'academics/', 'enrichment/', 'admissions/', 'student-life/', 'privacy/', 'terms/'];
+const PAGES = ['', 'about/', 'academics/', 'enrichment/', 'admissions/', 'student-life/', 'forms/', 'privacy/', 'terms/'];
 const MENU_PAGES = ['about/', 'academics/', 'enrichment/', 'admissions/', 'student-life/'];
 const AXE_SRC = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const ROOT = path.join(__dirname, '..');

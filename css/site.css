@@ -370,7 +370,7 @@ html.i18n-pending body{visibility:hidden}
 .sec.dk .gfilter button[aria-pressed="true"]{background:#f5f5f7;border-color:#f5f5f7;color:#000}
 .sec.dk .gi{background:#141416}
 @media (max-width:900px){.plans{grid-template-columns:1fr}}
-.btn[download]{white-space:normal;max-width:100%}
+.btn[download],.btn[href*="forms/"]{white-space:normal;max-width:100%}
 /* graduation credits */
 .sec h3.sub{font-size:19px;font-weight:600;letter-spacing:-.01em;margin-top:56px}
 .creds{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:16px}
@@ -424,3 +424,47 @@ html.i18n-pending body{visibility:hidden}
 @media (max-width:700px){.months{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.months{grid-template-columns:minmax(0,1fr)}}
 footer .seal{display:block;width:72px;height:auto;border-radius:50%}
+/* online forms (forms/) */
+.fm-wrap{background:#F5F5F7;color:#1d1d1f;padding:40px 0 14vh}
+.fm-wrap .wrap{max-width:900px}
+.fm-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.fm-tabs a{padding:10px 18px;border-radius:999px;font-size:14.5px;font-weight:500;background:#fff;color:#1d1d1f;border:1px solid #d2d2d7}
+.fm-tabs a.on{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.fm-notes{list-style:none;margin:18px 0 0;padding:0;font-size:13.5px;color:#6e6e73;display:grid;gap:4px}
+.fm-notes li:before{content:"·";margin-right:8px;color:var(--gold-ink)}
+.fm-panel{margin-top:40px;scroll-margin-top:70px}
+.fm-top{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap}
+.fm-title{font-family:var(--serif);font-size:clamp(28px,4vw,40px);letter-spacing:-.03em;font-weight:600}
+.fm-desc{color:#6e6e73;margin-top:6px;font-size:15px}
+.fm-wrap .btn.o{border:1px solid rgba(0,0,0,.25);color:#1d1d1f}.fm-wrap .btn.o:hover{background:rgba(0,0,0,.05)}
+.inq.fm{margin-top:24px;max-width:none}
+.fm-sec{border:0;padding:0;margin:0;min-width:0}
+.fm-sec+.fm-sec{margin-top:34px;padding-top:28px;border-top:1px solid #e5e5ea}
+.fm-h{float:left;width:100%;font-family:var(--serif);font-size:21px;font-weight:600;letter-spacing:-.02em;margin-bottom:16px;padding:0}
+.fm-item{border:1px solid #e5e5ea;border-radius:18px;padding:18px;margin:0 0 14px;position:relative;min-width:0}
+.fm-item>legend{font-weight:600;font-size:14px;padding:0 6px}
+.fm-rm{position:absolute;top:-10px;right:14px;background:#fff;border:1px solid #d2d2d7;border-radius:999px;padding:4px 12px;font-size:12.5px;color:#7A2E20;cursor:pointer}
+.fm-add{margin-top:4px}
+.inq .w2{grid-column:1/-1}
+.fm-note{font-size:14px;line-height:1.55;color:#424245;margin:0}
+.inq .fm-opts{border:0;padding:0;margin:0;min-width:0}
+.inq .fm-opts legend{font-size:13px;font-weight:600;color:#1d1d1f;margin-bottom:8px;padding:0}
+.inq .fm-opts legend em{color:#9B3B2A;font-style:normal}
+.ops{display:flex;flex-wrap:wrap;gap:8px}
+.op{max-width:100%;display:inline-flex;align-items:center;gap:8px;border:1px solid #d2d2d7;border-radius:999px;padding:8px 14px;font-size:14px !important;font-weight:400 !important;cursor:pointer;background:#fbfbfd}
+.inq .op input{width:16px;height:16px;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;accent-color:#1d1d1f;flex:none}
+.op:has(input:checked){border-color:#1d1d1f;background:#fff;box-shadow:inset 0 0 0 1px #1d1d1f}
+.op:has(input:focus-visible){outline:2px solid var(--gold-ink);outline-offset:2px}
+.fm-opts.bad .op{border-color:#9B3B2A}
+.inq .fh{font-size:12.5px;color:#6e6e73}
+.sig input{font-family:"Times New Roman",Times,serif;font-style:italic;font-size:20px !important}
+.ini input{max-width:140px}
+.ini label{margin-top:10px}
+.fm-calc{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:18px}
+.fm-calc small{font-size:12.5px;color:#6e6e73;flex:1 1 260px}
+.fm-hint{flex-basis:100%;font-size:13.5px;color:#2D6A42;margin:0}
+.fm-hint:empty{display:none}
+.fm-clear{background:none;border:0;color:#6e6e73;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:8px}
+.inq.fm [hidden]{display:none}
+@media (max-width:640px){.fm-item{padding:16px 12px}.op{padding:8px 12px}.fm-tabs a{font-size:13.5px;padding:9px 14px}}
+.fm-h+*{clear:both}

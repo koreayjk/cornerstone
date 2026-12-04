@@ -370,7 +370,7 @@ html.i18n-pending body{visibility:hidden}
 .sec.dk .gfilter button[aria-pressed="true"]{background:#f5f5f7;border-color:#f5f5f7;color:#000}
 .sec.dk .gi{background:#141416}
 @media (max-width:900px){.plans{grid-template-columns:1fr}}
-.btn[download],.btn[href*="forms/"]{white-space:normal;max-width:100%}
+.btn[download],.btn[href*="forms/"],#calIcs{white-space:normal;max-width:100%}
 /* graduation credits */
 .sec h3.sub{font-size:19px;font-weight:600;letter-spacing:-.01em;margin-top:56px}
 .creds{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:16px}
@@ -411,18 +411,6 @@ html.i18n-pending body{visibility:hidden}
 .tq figcaption{margin-top:18px;font-size:14px;color:var(--gold2)}
 .sec.lt .tq figcaption{color:var(--gold-ink)}
 /* school calendar */
-.months{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:8vh}
-.months>div{border-radius:20px;padding:20px 20px 16px}
-.sec.dk .months>div{background:#141416}.sec.lt .months>div{background:#fff}
-.months h3{font-size:15px;font-weight:600;letter-spacing:-.01em;margin-bottom:10px}
-.sec.dk .months h3{color:var(--gold2)}.sec.lt .months h3{color:var(--gold-ink)}
-.months ul{list-style:none;margin:0;padding:0}
-.months li{display:grid;grid-template-columns:44px 1fr;gap:6px;padding:7px 0;font-size:13.5px;line-height:1.35;border-top:1px solid rgba(128,128,128,.2)}
-.months li b{font-weight:600;font-variant-numeric:tabular-nums}
-.sec.dk .months li span{color:#a1a1a6}.sec.lt .months li span{color:#6e6e73}
-@media (max-width:1100px){.months{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:700px){.months{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:420px){.months{grid-template-columns:minmax(0,1fr)}}
 footer .seal{display:block;width:72px;height:auto;border-radius:50%}
 /* online forms (forms/) */
 .fm-wrap{background:#F5F5F7;color:#1d1d1f;padding:40px 0 14vh}
@@ -474,3 +462,45 @@ footer .seal{display:block;width:72px;height:auto;border-radius:50%}
 .acc-list div span:first-child{font-weight:600;flex:none;min-width:110px}
 .acc-list div span:last-child{text-align:right;color:#6e6e73}
 @media (max-width:640px){.acc-list div{flex-direction:column;gap:4px}.acc-list div span:last-child{text-align:left}}
+/* school calendar (student-life/#calendar) */
+.cal{margin-top:7vh}
+.cal-months{display:flex;flex-wrap:wrap;gap:8px}
+.cal-months button{font:inherit;font-size:14px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:none;color:#f5f5f7;cursor:pointer}
+.cal-months button.on{background:#f5f5f7;color:#000;border-color:#f5f5f7}
+.cal-main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;margin-top:22px;align-items:start}
+.cal-grid{background:#141416;border-radius:24px;padding:22px 20px 18px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal-head h3{font-family:var(--serif);font-size:24px;font-weight:600;letter-spacing:-.03em}
+.cal-nav{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:none;color:#f5f5f7;font-size:22px;line-height:1;cursor:pointer}
+.cal-nav:disabled{opacity:.3;cursor:default}
+.cal table{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed}
+.cal th{font-size:12px;font-weight:500;color:#a1a1a6;padding:4px 0}
+.cal th abbr{text-decoration:none}
+.cal td{height:46px;text-align:center;border-radius:12px;font-size:15px;font-variant-numeric:tabular-nums;position:relative}
+.cal td span{position:relative;z-index:1}
+.cal td.c-off{background:var(--gold);color:#111;font-weight:600}
+.cal td.c-last{box-shadow:inset 0 0 0 2px var(--gold2);font-weight:600}
+.cal td.c-early{background:#2C4A78;color:#fff}
+.cal td.c-staff{background:repeating-linear-gradient(135deg,rgba(255,255,255,.14) 0 4px,rgba(255,255,255,.04) 4px 8px)}
+.cal td.c-sat{box-shadow:inset 0 0 0 1.5px #a1a1a6}
+.cal td.c-event:after,.cal td.c-notice:after,.cal td.dot:after{content:"";position:absolute;left:50%;bottom:7px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%}
+.cal td.c-event:after,.cal td.dot:after{background:var(--gold2)}
+.cal td.c-notice:after{background:#86868b}
+.cal td.c-off.dot:after{background:#111}
+.cal td.today span{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#f5f5f7;color:#000}
+.cal-list{list-style:none;margin:0;padding:0}
+.cal-list li{display:grid;grid-template-columns:118px 1fr;gap:10px;padding:12px 0 12px 14px;border-bottom:1px solid rgba(255,255,255,.1);font-size:14.5px;line-height:1.4;position:relative}
+.cal-list li:before{content:"";position:absolute;left:0;top:17px;width:6px;height:6px;border-radius:50%;background:#86868b}
+.cal-list li.t-off:before{background:var(--gold)}.cal-list li.t-early:before{background:#5E8BD0}.cal-list li.t-event:before,.cal-list li.t-last:before{background:var(--gold2)}
+.cal-list li.t-staff:before{background:#a1a1a6}.cal-list li.t-sat:before{background:none;box-shadow:inset 0 0 0 1.5px #a1a1a6}
+.cal-list b{font-weight:600;font-variant-numeric:tabular-nums}
+.cal-list span{color:#a1a1a6}
+.cal-list li.t-off span,.cal-list li.t-event span,.cal-list li.t-last span{color:#f5f5f7}
+.cal-key{list-style:none;margin:20px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:13px;color:#a1a1a6}
+.cal-key li{display:flex;align-items:center;gap:8px}
+.cal-key i{width:16px;height:16px;border-radius:5px;flex:none}
+.k-off{background:var(--gold)}.k-early{background:#2C4A78}.k-staff{background:repeating-linear-gradient(135deg,rgba(255,255,255,.3) 0 3px,rgba(255,255,255,.08) 3px 6px)}
+.k-sat{box-shadow:inset 0 0 0 1.5px #a1a1a6}.k-event{background:radial-gradient(circle,var(--gold2) 3px,transparent 3.5px)}.k-notice{background:radial-gradient(circle,#86868b 3px,transparent 3.5px)}
+@media (max-width:900px){.cal-main{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.cal-grid{padding:16px 10px 12px;border-radius:20px}.cal table{border-spacing:2px}.cal td{height:42px;font-size:14px;border-radius:10px}.cal-list li{grid-template-columns:96px 1fr;font-size:14px}.cal-months button{padding:7px 11px;font-size:13px}}
+button.btn{font-family:inherit;background:none;cursor:pointer}button.btn.w{background:#fff}

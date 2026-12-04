@@ -75,7 +75,9 @@ function charges(s) {
   const custPct = s.disc.filter(d => d.kind === 'pct').reduce((a, d) => a + d.value, 0);
   const custAmt = s.disc.filter(d => d.kind === 'amt').reduce((a, d) => a + d.value, 0);   // dollars off each month
   const pct = Math.min(100, sib + pre + custPct);
-  const out = [{ due: iso(FIN_YEAR, 7, 1), label: 'reg', amount: S.cfg.rates[s.plan].reg }];
+  // students who join mid-year (s.start = 'YYYY-MM-DD') are billed from that month on
+  const start = s.start && s.start > iso(FIN_YEAR, 7, 31) ? s.start : null;
+  const out = [{ due: start || iso(FIN_YEAR, 7, 1), label: 'reg', amount: S.cfg.rates[s.plan].reg }];
   if (s.schedule === 'year') {
     out.push({ due: iso(FIN_YEAR, 8, 1), label: 'year', amount: cents(Math.max(0, baseAnnual(s) * (1 - pct / 100) - custAmt * 10)) });
   } else if (s.schedule === 'sem') {
@@ -83,7 +85,7 @@ function charges(s) {
     out.push({ due: iso(FIN_YEAR, 8, 1), label: 'sem1', amount: half }, { due: iso(FIN_YEAR + 1, 1, S.cfg.dueDay), label: 'sem2', amount: half });
   } else {
     const n = s.schedule === 'm12' ? 12 : 10, each = cents(Math.max(0, baseMonthly(s, s.schedule) * (1 - pct / 100) - custAmt));
-    MONTHS.slice(0, n).forEach(mo => out.push({ due: iso(mo.y, mo.m, S.cfg.dueDay), label: mo.key, amount: each }));
+    MONTHS.slice(0, n).filter(mo => !start || mo.key >= start.slice(0, 7)).forEach(mo => out.push({ due: iso(mo.y, mo.m, S.cfg.dueDay), label: mo.key, amount: each }));
   }
   (s.extras || []).forEach(x => out.push({ due: x.date, label: 'x:' + x.kind, amount: x.amount, note: x.note, xid: x.id }));
   out.sort((a, b) => a.due.localeCompare(b.due));

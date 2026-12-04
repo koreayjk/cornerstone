@@ -373,7 +373,7 @@ html.i18n-pending body{visibility:hidden}
 .btn[download]{white-space:normal;max-width:100%}
 /* graduation credits */
 .sec h3.sub{font-size:19px;font-weight:600;letter-spacing:-.01em;margin-top:56px}
-.creds{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:16px}
+.creds{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:16px}
 .creds div{border-radius:18px;padding:18px 20px}
 .sec.lt .creds div{background:#fff}.sec.dk .creds div{background:#141416}
 .creds b{display:block;font-family:var(--serif);font-size:34px;letter-spacing:-.04em;font-weight:600;line-height:1}

@@ -147,3 +147,25 @@ test('student life: the Welcome Back video loads only after play is pressed', as
   await expect.poll(() => v.evaluate(el => el.readyState)).toBeGreaterThan(0);
   expect(videos.some(u => u.endsWith('welcome-back.mp4'))).toBe(true);
 });
+
+test('school calendar: month grid, every date, .ics download', async ({ page }) => {
+  await open(page, 'student-life/', 'en');
+  const cal = page.locator('#cal');
+  await cal.locator('[data-m="2026-11"]').click();
+  await expect(cal.locator('.cal-head h3')).toHaveText('November 2026');
+  // Thanksgiving week is a no-school block; the 20th is a 1:00 PM release
+  await expect(cal.locator('td.c-off')).toHaveCount(5);
+  await expect(cal.locator('td.c-early span')).toHaveText('20');
+  await expect(cal.locator('.cal-list')).toContainText('Thanksgiving Feast & Auction');
+  await cal.locator('[data-step="1"]').click();
+  await expect(cal.locator('.cal-head h3')).toHaveText('December 2026');
+  await expect(cal.locator('td.c-sat')).toHaveCount(3);
+  await cal.locator('[data-m="2027-05"]').click();
+  await expect(cal.locator('[data-step="1"]')).toBeDisabled();
+  await expect(cal.locator('td.c-last span')).toHaveText('12');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#calIcs')]);
+  const body = require('fs').readFileSync(await dl.path(), 'utf8');
+  expect(body).toContain('BEGIN:VCALENDAR');
+  expect(body).toContain('DTSTART;VALUE=DATE:20261123');
+  expect((body.match(/BEGIN:VEVENT/g) || []).length).toBeGreaterThan(50);
+});

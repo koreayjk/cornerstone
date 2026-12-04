@@ -329,3 +329,29 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .doc-t td:last-child{font-weight:700}
 .doc-foot{font-size:12px !important;color:#555}
 .unoff{font-family:var(--sans);font-size:10px !important;letter-spacing:.16em;font-weight:700;color:var(--gold-ink)}
+/* office: students, settings, statements, reminders */
+.off-new{margin:6px 0 16px;padding:18px;border-radius:10px}
+.off-new form,.fin-form form{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end}
+.fin-form fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 18px}
+.fin-form legend{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 4px}
+.fin-t tr.st-withdrawn td{opacity:.55}
+.fin-t td a{color:inherit}
+.settings{display:grid;gap:18px}
+.set-t input{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;width:120px}
+.set-row{display:flex;flex-wrap:wrap;gap:14px 18px;margin-top:16px;align-items:flex-end}
+.set-row label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--muted);font-weight:600}
+.set-row label.chk{flex-direction:row;align-items:center;color:var(--ink);font-weight:500;font-size:12.5px}
+.set-row input:not([type=checkbox]){font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;width:130px}
+.set-actions{display:flex;flex-wrap:wrap;gap:10px}
+.rem h2{font-family:var(--serif);font-size:24px;margin-bottom:4px}
+.rem-i{border:1px solid #e5e5e5;border-radius:10px;padding:16px 18px;margin-top:14px;font-family:var(--sans)}
+.rem-i p{font-size:13px;margin:0 0 8px}
+.rem-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-bottom:10px;font-size:13px}
+.rem-h span{color:#777;font-size:12px}
+.rem-s{font-weight:700}
+.rem-sms{background:#F6F4EE;border-radius:8px;padding:8px 10px}
+.rem-i .btns{display:flex;gap:8px;flex-wrap:wrap}
+.rem-i .btns a{text-decoration:none}
+#doc h3{font-family:var(--sans);font-size:14px;margin:18px 0 4px}
+@media (max-width:700px){.set-t input{width:90px}.set-row input:not([type=checkbox]){width:100%}.set-row label{width:100%}}
+.fin-t .act{white-space:normal;min-width:190px;max-width:230px}.fin-t .act .sbtn{margin:0 6px 6px 0;padding:8px 12px}

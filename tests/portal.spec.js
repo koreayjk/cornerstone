@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const { LANGS, open, layoutIssues, axe } = require('./helpers');
 
-const VIEWS = { parent: ['home', 'ann', 'msg', 'acad', 'doc', 'cal'], teacher: ['home', 'ann', 'msg', 'acad', 'att', 'cal'], admin: ['home', 'doc', 'fin', 'people', 'ann', 'msg', 'cal'] };
+const VIEWS = { parent: ['home', 'ann', 'msg', 'acad', 'doc', 'cal'], teacher: ['home', 'ann', 'msg', 'acad', 'att', 'cal'], admin: ['home', 'doc', 'students', 'fin', 'settings', 'people', 'ann', 'msg', 'cal'] };
 
 for (const lang of LANGS) {
   test(`portal [${lang}]: every role, view and child renders cleanly`, async ({ page }, info) => {
@@ -26,7 +26,7 @@ for (const lang of LANGS) {
 test('mobile tab bar shows every item for each role', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile', 'mobile only');
   await open(page, 'portal/', 'en');
-  for (const [role, n] of [['parent', 6], ['teacher', 6], ['admin', 7]]) {
+  for (const [role, n] of [['parent', 6], ['teacher', 6], ['admin', 8]]) {
     await page.evaluate(r => enter(r), role);
     await expect(page.locator('#mtab button')).toHaveCount(n);
   }
@@ -282,4 +282,46 @@ test('report cards and transcripts list the grades and GPA', async ({ page }) =>
   await page.getByRole('button', { name: 'Download report card (unofficial)' }).click();
   await expect(doc).toContainText('Bible');
   await expect(doc.locator('.doc-t tr').nth(5)).toContainText('A+');           // Bible 97% on the grades 1–5 scale
+});
+
+test('office: a new student joins billing; settings, extra charges, late fees, statements and reminders', async ({ page }) => {
+  await open(page, 'portal/', 'en');
+  await page.evaluate(() => { enter('admin'); go('students') });
+  // add a third Kim child: billing is created with the sibling discount (3rd child, 50%)
+  await page.click('text=Add student');
+  await page.fill('.off-new input[name=name]', 'Ruth Kim');
+  await page.selectOption('.off-new select[name=grade]', '1');
+  await page.fill('.off-new input[name=family]', 'Kim');
+  await page.fill('.off-new input[name=gname]', 'Daniel & Sarah Kim');
+  await page.click('.off-new button:has-text("Save")');
+  await expect(page.locator('.off-t tr', { hasText: 'Ruth Kim' })).toContainText('0 of 6 done');
+  await page.evaluate(() => go('fin'));
+  const ruth = page.locator('.fin-t tr', { hasText: 'Ruth Kim' }).first();
+  await expect(ruth).toContainText('Sibling 50%');
+  await expect(ruth).toContainText('$477.69');                            // 955.37 × 0.5 (rounded to the cent)
+  // settings: a new rate recalculates every account
+  await page.evaluate(() => go('settings'));
+  await page.fill('input[name=r_I_1-5_m10]', '1000');
+  await page.click('text=Save settings');
+  await page.evaluate(() => go('fin'));
+  await expect(ruth).toContainText('$500.00');
+  // extra charge: 3 hours of extended care at $7.50
+  await page.locator('.fin-t tr', { hasText: 'Ava Brown' }).first().getByRole('button', { name: 'Add charge' }).click();
+  await page.fill('.fin-form input[name=qty]', '3');
+  await page.locator('.fin-form input[name=qty]').dispatchEvent('input');
+  await expect(page.locator('.fin-form input[name=amount]')).toHaveValue('22.50');
+  await page.click('.fin-form button:has-text("Save")');
+  await expect(page.locator('.fin-t tr', { hasText: 'Ava Brown' }).first()).toContainText('1 extra charges · $22.50');
+  // automatic late fees add $30 per overdue installment
+  const owedBefore = await page.evaluate(() => account(S.fin.students.find(s => s.id === 'S108')).owed);
+  await page.evaluate(() => { S.cfg.autoLate = true; S.cfg.lateGrace = 0; render() });
+  const a = await page.evaluate(() => { const x = account(S.fin.students.find(s => s.id === 'S108')); return { owed: x.owed, late: x.rows.filter(r => r.label === 'x:late').length } });
+  expect(a.late).toBeGreaterThan(0);
+  expect(a.owed).toBeCloseTo(owedBefore + 30 * a.late, 2);
+  // statement and reminders (in the family's language)
+  await page.evaluate(() => openStatement('Martinez'));
+  await expect(page.locator('#doc')).toContainText('TUITION STATEMENT');
+  await expect(page.locator('#doc')).toContainText('Mia Martinez');
+  await page.evaluate(() => { closeModal(); return openReminders(['Martinez']) });
+  await expect(page.locator('#doc .rem-i')).toContainText('Recordatorio de colegiatura');
 });

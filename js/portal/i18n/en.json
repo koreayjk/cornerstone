@@ -578,5 +578,12 @@
   "attn.hs": "{name} has {n} absences this semester. Under the handbook, high school students lose credit after {limit} absences in a semester.",
   "attn.k8": "{name} has {n} absences this school year. Under the handbook, students with more than {limit} absences may not be promoted.",
   "attn.tardy": "{name} has {n} unexcused tardies this semester.",
-  "attn.p2": "Please contact the office at (979) 694-8200 so we can help, including Saturday school to make up missed days."
+  "attn.p2": "Please contact the office at (979) 694-8200 so we can help, including Saturday school to make up missed days.",
+  "cal.prev": "Previous month",
+  "cal.next": "Next month",
+  "cal.k.off": "No school",
+  "cal.k.early": "1:00 PM release",
+  "cal.k.sat": "Saturday school",
+  "cal.k.event": "School events",
+  "cal.none": "No school events this month."
 }

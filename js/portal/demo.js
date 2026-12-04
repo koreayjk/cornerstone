@@ -47,26 +47,46 @@ announcements: [
 // Dates from the school's 2026-27 calendar (files/calendar-2026-27.pdf).
 // date = first day; until = last day (inclusive) for multi-day events; time = local start time
 events: [
-{ id: 'thanksgiving', date: '2026-11-23', until: '2026-11-27', title: 'Thanksgiving Holiday', s: 'No school Nov 23–27', upcoming: true,
+{ id: 'thanksgiving', kind: 'off', date: '2026-11-23', until: '2026-11-27', title: 'Thanksgiving Holiday', s: 'No school Nov 23–27', upcoming: true,
   i18n: { ko: { title: '추수감사절 연휴', s: '11월 23–27일 휴교' }, zh: { title: '感恩节假期', s: '11 月 23–27 日停课' }, es: { title: 'Feriado de Acción de Gracias', s: 'No hay clases del 23 al 27 de nov.' } } },
 { id: 'xmas-program', date: '2026-12-17', title: 'Christmas Program', s: 'All grades', upcoming: true,
   i18n: { ko: { title: '성탄 프로그램', s: '전 학년' }, zh: { title: '圣诞节目', s: '全体年级' }, es: { title: 'Programa de Navidad', s: 'Todos los grados' } } },
-{ id: 'sem-end', date: '2026-12-18', time: '13:00', title: 'End of first semester', s: '1:00 PM early release', upcoming: true,
+{ id: 'sem-end', kind: 'early', date: '2026-12-18', time: '13:00', title: 'End of first semester', s: '1:00 PM early release', upcoming: true,
   i18n: { ko: { title: '1학기 종료', s: '오후 1시 조기 하교' }, zh: { title: '第一学期结束', s: '下午 1:00 提前放学' }, es: { title: 'Fin del primer semestre', s: 'Salida a la 1:00 p. m.' } } },
-{ id: 'xmas-break', date: '2026-12-21', until: '2027-01-01', title: 'Christmas Holiday', s: 'No school Dec 21 – Jan 1', upcoming: true,
+{ id: 'xmas-break', kind: 'off', date: '2026-12-21', until: '2027-01-01', title: 'Christmas Holiday', s: 'No school Dec 21 – Jan 1', upcoming: true,
   i18n: { ko: { title: '성탄 방학', s: '12월 21일 – 1월 1일 휴교' }, zh: { title: '圣诞假期', s: '12 月 21 日至 1 月 1 日停课' }, es: { title: 'Vacaciones de Navidad', s: 'No hay clases del 21 de dic. al 1 de ene.' } } },
 { id: 'classes-resume', date: '2027-01-04', title: 'Classes resume', s: 'Fourth grading period begins',
   i18n: { ko: { title: '수업 재개', s: '4번째 성적 기간 시작' }, zh: { title: '复课', s: '第四个评分周期开始' }, es: { title: 'Se reanudan las clases', s: 'Comienza el cuarto periodo de calificaciones' } } },
-{ id: 'mlk', date: '2027-01-18', title: 'Martin Luther King Jr. Day', s: 'Holiday · no school',
+{ id: 'mlk', kind: 'off', date: '2027-01-18', title: 'Martin Luther King Jr. Day', s: 'Holiday · no school',
   i18n: { ko: { title: '마틴 루터 킹 주니어의 날', s: '공휴일 · 휴교' }, zh: { title: '马丁·路德·金纪念日', s: '假日 · 停课' }, es: { title: 'Día de Martin Luther King Jr.', s: 'Feriado · no hay clases' } } },
 { id: 'walker-day', date: '2027-01-25', title: 'Bob & JoAnn Walker Day of Service', s: 'Students serve on and off campus',
   i18n: { ko: { title: 'Bob & JoAnn Walker 봉사의 날', s: '교내외 봉사 활동' }, zh: { title: 'Bob & JoAnn Walker 服务日', s: '学生在校内外服务' }, es: { title: 'Día de Servicio Bob & JoAnn Walker', s: 'Servicio dentro y fuera de la escuela' } } },
 { id: 'stanford', date: '2027-03-01', until: '2027-03-05', title: 'Stanford Achievement Testing', s: 'Mar 1–5',
   i18n: { ko: { title: 'Stanford 학업성취도 평가', s: '3월 1–5일' }, zh: { title: 'Stanford 学业成就测试', s: '3 月 1–5 日' }, es: { title: 'Prueba Stanford Achievement', s: 'Del 1 al 5 de marzo' } } },
-{ id: 'spring-break', date: '2027-03-15', until: '2027-03-19', title: 'Spring Break', s: 'No school Mar 15–19',
+{ id: 'spring-break', kind: 'off', date: '2027-03-15', until: '2027-03-19', title: 'Spring Break', s: 'No school Mar 15–19',
   i18n: { ko: { title: '봄 방학', s: '3월 15–19일 휴교' }, zh: { title: '春假', s: '3 月 15–19 日停课' }, es: { title: 'Vacaciones de primavera', s: 'No hay clases del 15 al 19 de marzo' } } },
-{ id: 'good-friday', date: '2027-03-26', title: 'Good Friday', s: 'Holiday · no school',
+{ id: 'good-friday', kind: 'off', date: '2027-03-26', title: 'Good Friday', s: 'Holiday · no school',
   i18n: { ko: { title: '성금요일', s: '공휴일 · 휴교' }, zh: { title: '耶稣受难日', s: '假日 · 停课' }, es: { title: 'Viernes Santo', s: 'Feriado · no hay clases' } } },
+{ id: 'sat-1212', kind: 'sat', date: '2026-12-12', title: 'Saturday school', s: 'Make-up day for missed school',
+  i18n: { ko: { title: '토요학교', s: '결석 보충 수업일' }, zh: { title: '周六补课', s: '缺课补课日' }, es: { title: 'Escuela sabatina', s: 'Día para recuperar clases' } } },
+{ id: 'sat-1219', kind: 'sat', date: '2026-12-19', title: 'Saturday school', s: 'Make-up day for missed school',
+  i18n: { ko: { title: '토요학교', s: '결석 보충 수업일' }, zh: { title: '周六补课', s: '缺课补课日' }, es: { title: 'Escuela sabatina', s: 'Día para recuperar clases' } } },
+{ id: 'early-0122', kind: 'early', date: '2027-01-22', title: '1:00 PM early release', s: 'Staff development',
+  i18n: { ko: { title: '오후 1시 조기 하교', s: '교직원 연수' }, zh: { title: '下午 1:00 提前放学', s: '教职员培训' }, es: { title: 'Salida temprano a la 1:00 PM', s: 'Capacitación del personal' } } },
+{ id: 'early-0211', kind: 'early', date: '2027-02-11', title: '1:00 PM early release', s: 'Staff development',
+  i18n: { ko: { title: '오후 1시 조기 하교', s: '교직원 연수' }, zh: { title: '下午 1:00 提前放学', s: '教职员培训' }, es: { title: 'Salida temprano a la 1:00 PM', s: 'Capacitación del personal' } } },
+{ id: 'workday-0212', kind: 'off', date: '2027-02-12', title: 'Teacher work day', s: 'No school',
+  i18n: { ko: { title: '교사 근무일', s: '휴교' }, zh: { title: '教师工作日', s: '停课' }, es: { title: 'Día de trabajo de maestros', s: 'No hay clases' } } },
+{ id: 'early-0312', kind: 'early', date: '2027-03-12', title: '1:00 PM early release', s: 'Staff development',
+  i18n: { ko: { title: '오후 1시 조기 하교', s: '교직원 연수' }, zh: { title: '下午 1:00 提前放学', s: '教职员培训' }, es: { title: 'Salida temprano a la 1:00 PM', s: 'Capacitación del personal' } } },
+{ id: 'conf-0409', kind: 'early', date: '2027-04-09', title: 'End-of-year conferences', s: '1:00 PM early dismissal',
+  i18n: { ko: { title: '학년말 학부모 상담', s: '오후 1시 조기 하교' }, zh: { title: '学年末家长会', s: '下午 1:00 提前放学' }, es: { title: 'Conferencias de fin de año', s: 'Salida temprano a la 1:00 PM' } } },
+{ id: 'sat-0501', kind: 'sat', date: '2027-05-01', title: 'Saturday school', s: 'Make-up day for missed school',
+  i18n: { ko: { title: '토요학교', s: '결석 보충 수업일' }, zh: { title: '周六补课', s: '缺课补课日' }, es: { title: 'Escuela sabatina', s: 'Día para recuperar clases' } } },
+{ id: 'sat-0508', kind: 'sat', date: '2027-05-08', title: 'Saturday school', s: 'Make-up day for missed school',
+  i18n: { ko: { title: '토요학교', s: '결석 보충 수업일' }, zh: { title: '周六补课', s: '缺课补课日' }, es: { title: 'Escuela sabatina', s: 'Día para recuperar clases' } } },
+{ id: 'sat-0515', kind: 'sat', date: '2027-05-15', title: 'Saturday school', s: 'Make-up day for missed school',
+  i18n: { ko: { title: '토요학교', s: '결석 보충 수업일' }, zh: { title: '周六补课', s: '缺课补课日' }, es: { title: 'Escuela sabatina', s: 'Día para recuperar clases' } } },
 { id: 'k-grad', date: '2027-05-10', title: 'Kindergarten Graduation', s: 'Kindergarten',
   i18n: { ko: { title: '킨더가튼 졸업식', s: '킨더가튼' }, zh: { title: '幼儿园毕业典礼', s: '幼儿园' }, es: { title: 'Graduación de kínder', s: 'Kínder' } } },
 { id: 'last-day', date: '2027-05-12', title: 'Last day of school', s: 'Awards Program · End of Year Celebration',
@@ -282,7 +302,46 @@ const evRow = (e, add) => {
 const title = I18N.tr(e, 'title');
 return `<p><span class="dd">${fmt.dayNum(e.date)}<small>${esc(fmt.mon(e.date))}</small></span><span${add ? ' style="flex:1;min-width:0"' : ''}><b style="font-weight:600">${esc(title)}</b><br><small style="color:var(--muted)">${esc(I18N.tr(e, 's'))}</small></span>${add ? `<span class="evx"><a class="sbtn" href="${esc(gcalUrl(e))}" target="_blank" rel="noopener" aria-label="${esc(t('cal.addGoogle', { title }))}">${esc(t('cal.google'))}</a><button class="sbtn" onclick="downloadIcs('${e.id}')" aria-label="${esc(t('cal.addIcs', { title }))}">.ics</button></span>` : ''}</p>`;
 };
-const calView = () => `<div class="box"><div class="boxh"><div><h2>${esc(t('cal.title'))}</h2><div class="sub">${esc(t('cal.sub'))} · ${esc(t('cal.exportSub'))}</div></div><button class="sbtn pri" onclick="downloadIcs()">${esc(t('cal.icsAll'))}</button></div><div class="cal">${S.events.map(e => evRow(e, true)).join('')}</div></div>`;
+// month grid: dates from S.events, coloured by kind (off = no school, early = 1:00 PM release, sat = Saturday school)
+const CAL_MONTHS = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05'];
+function calMonth() {
+  if (!S.calMonth) { const m = today().slice(0, 7); S.calMonth = CAL_MONTHS.includes(m) ? m : m < CAL_MONTHS[0] ? CAL_MONTHS[0] : CAL_MONTHS[CAL_MONTHS.length - 1] }
+  return S.calMonth;
+}
+function calGo(step) { const i = CAL_MONTHS.indexOf(calMonth()) + step; if (i >= 0 && i < CAL_MONTHS.length) { S.calMonth = CAL_MONTHS[i]; render(); const b = document.querySelector(`.pcal-nav[data-step="${step}"]`); (b && !b.disabled ? b : document.querySelector('.pcal-head h3')).focus() } }
+function calDays() { // ISO day -> events (multi-day ranges cover weekdays only)
+  const m = {};
+  for (const e of S.events) for (let d = new Date(e.date.slice(0, 10) + 'T12:00'), end = new Date((e.until || e.date).slice(0, 10) + 'T12:00'); d <= end; d.setDate(d.getDate() + 1)) {
+    if (e.until && (d.getDay() === 0 || d.getDay() === 6)) continue;
+    (m[localISO(d).slice(0, 10)] = m[localISO(d).slice(0, 10)] || []).push(e);
+  }
+  return m;
+}
+function calGrid() {
+  const month = calMonth(), [y, mo] = month.split('-').map(Number), first = new Date(y, mo - 1, 1), n = new Date(y, mo, 0).getDate();
+  const loc = I18N.LANGS[I18N.lang].locale, days = calDays(), td = today(), RANK = { off: 3, early: 2, sat: 1 };
+  const title = new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(first);
+  const wk = [...Array(7)].map((_, i) => new Date(2026, 7, 2 + i));
+  const cells = Array.from({ length: first.getDay() }, () => '<td></td>');
+  for (let d = 1; d <= n; d++) {
+    const iso = `${month}-${String(d).padStart(2, '0')}`, es = days[iso] || [];
+    const kind = es.map(e => e.kind || 'event').sort((a, b) => (RANK[b] || 0) - (RANK[a] || 0))[0];
+    const cls = [kind ? 'k-' + kind : '', es.some(e => !e.kind) && kind !== 'event' ? 'dot' : '', iso === td ? 'today' : ''].filter(Boolean).join(' ');
+    cells.push(`<td${cls ? ` class="${cls}"` : ''}><span>${d}</span></td>`);
+  }
+  while (cells.length % 7) cells.push('<td></td>');
+  const rows = []; for (let i = 0; i < cells.length; i += 7) rows.push('<tr>' + cells.slice(i, i + 7).join('') + '</tr>');
+  const i = CAL_MONTHS.indexOf(month);
+  return `<div class="pcal"><div class="pcal-head"><button class="pcal-nav" data-step="-1" onclick="calGo(-1)"${i === 0 ? ' disabled' : ''} aria-label="${esc(t('cal.prev'))}">‹</button><h3 tabindex="-1" aria-live="polite">${esc(title)}</h3><button class="pcal-nav" data-step="1" onclick="calGo(1)"${i === CAL_MONTHS.length - 1 ? ' disabled' : ''} aria-label="${esc(t('cal.next'))}">›</button></div>
+<table><caption class="sr">${esc(title)}</caption><thead><tr>${wk.map(d => `<th scope="col"><abbr title="${esc(new Intl.DateTimeFormat(loc, { weekday: 'long' }).format(d))}">${esc(new Intl.DateTimeFormat(loc, { weekday: 'narrow' }).format(d))}</abbr></th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
+<ul class="pcal-key">${['off', 'early', 'sat', 'event'].map(k => `<li><i class="k-${k}" aria-hidden="true"></i>${esc(t('cal.k.' + k))}</li>`).join('')}</ul></div>`;
+}
+const calView = () => {
+  const month = calMonth();
+  const list = S.events.filter(e => e.date.slice(0, 7) === month || (e.until && e.date.slice(0, 7) < month && e.until.slice(0, 7) >= month)).sort((a, b) => (a.date < b.date ? -1 : 1));
+  return `<div class="box"><div class="boxh"><div><h2>${esc(t('cal.title'))}</h2><div class="sub">${esc(t('cal.sub'))} · ${esc(t('cal.exportSub'))}</div></div><button class="sbtn pri" onclick="downloadIcs()">${esc(t('cal.icsAll'))}</button></div>
+<div class="pcal-wrap">${calGrid()}<div class="cal">${list.length ? list.map(e => evRow(e, true)).join('') : `<p class="pcal-none">${esc(t('cal.none'))}</p>`}</div></div></div>`;
+};
 
 // ---------- shared pieces ----------
 function annRow(a, full) { return `<div class="ann"><div class="t"><span class="tag ${tagCls(a.cat)}">${esc(t('cat.' + a.cat))}</span>${esc(fmt.day(a.date))} · ${esc(t('aud.' + a.aud))}${!a.read && !full ? ` · <b class="new">${esc(t('ann.new'))}</b>` : ''}</div><h3>${esc(I18N.tr(a, 'title'))}</h3>${full ? `<p>${esc(I18N.tr(a, 'body'))}</p>` : ''}</div>` }

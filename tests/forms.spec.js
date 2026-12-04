@@ -1,0 +1,112 @@
+// Online forms (forms/): validation, completed PDF download, email to the office.
+const { test, expect } = require('@playwright/test');
+const { open, layoutIssues, axe } = require('./helpers');
+
+const pdfOf = async dl => { const fs = require('fs'); const b = fs.readFileSync(await dl.path()); return b };
+
+test('application: validates, estimates tuition, downloads a completed PDF', async ({ page }) => {
+  const problems = await open(page, 'forms/', 'ko');
+  const f = page.locator('#fm-application');
+  await expect(f.locator('legend.fm-h').first()).toHaveText('학생');
+  // empty submit: errors, focus on the first one
+  await f.locator('[data-act="pdf"]').click();
+  await expect(page.locator('#fm-application-err')).toBeVisible();
+  await expect(page.locator('#fm-application-stu0-first')).toBeFocused();
+  // Korean letters are refused (the PDF is in English)
+  await page.fill('#fm-application-stu0-first', '민준');
+  await f.locator('[data-act="pdf"]').click();
+  await expect(page.locator('#fm-application-stu0-first-e')).toHaveText('영문으로 입력해 주세요');
+  await page.fill('#fm-application-stu0-first', 'Minjun');
+  await page.fill('#fm-application-stu0-last', 'Testfamily');
+  await page.fill('#fm-application-stu0-dob', '2018-03-04');
+  await f.locator('#fm-application-stu0-sex input[value="M"]').check();
+  await page.selectOption('#fm-application-stu0-grade', '3');
+  await f.locator('#fm-application-stu0-program input[value="full"]').check();
+  // second student
+  await f.locator('[data-add="stu"]').click();
+  await expect(page.locator('#fm-application-stu1-first')).toBeFocused();
+  await page.fill('#fm-application-stu1-first', 'Seoyeon');
+  await page.fill('#fm-application-stu1-last', 'Testfamily');
+  await page.fill('#fm-application-stu1-dob', '2020-05-06');
+  await f.locator('#fm-application-stu1-sex input[value="F"]').check();
+  await page.selectOption('#fm-application-stu1-grade', 'K');
+  await f.locator('#fm-application-stu1-program input[value="core"]').check();
+  for (const [id, v] of [['street', '1 Example Lane'], ['city', 'Bryan'], ['zip', '77801'], ['cell', '555-0100'], ['email', 'parent@example.com'], ['initMed', 'AT'], ['initPol', 'AT'], ['signature', 'Alex Testfamily'], ['initLate', 'AT']])
+    await page.fill('#fm-application-' + id, v);
+  // bank section appears only with the draft authorization
+  await expect(page.locator('#fm-application-acctNames')).toBeHidden();
+  await f.locator('#fm-application-draft input[value="draftYes"]').check();
+  await expect(page.locator('#fm-application-acctNames')).toBeVisible();
+  await page.fill('#fm-application-acctNames', 'Alex Testfamily');
+  await f.locator('#fm-application-acctType input[value="checking"]').check();
+  await page.fill('#fm-application-bank', 'Example Bank');
+  await page.fill('#fm-application-routing', '1234');
+  await page.fill('#fm-application-account', '000123');
+  // tuition estimate: 9,553.72 + 7,028.89 x 0.75 = 14,825.39
+  await f.locator('[data-calc]').click();
+  await expect(page.locator('#fm-application-total')).toHaveValue('14825.39');
+  await expect(page.locator('#fm-application-monthly')).toHaveValue('1482.54');
+  await f.locator('[data-act="pdf"]').click();
+  await expect(page.locator('#fm-application-routing-e')).toHaveText('라우팅 번호는 9자리 숫자입니다');
+  await page.fill('#fm-application-routing', '111000025');
+  const [dl] = await Promise.all([page.waitForEvent('download'), f.locator('[data-act="pdf"]').click()]);
+  expect(dl.suggestedFilename()).toBe('CCA-Application-2026-27-Testfamily.pdf');
+  const b = await pdfOf(dl);
+  expect(b.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(b.length).toBeGreaterThan(5000);
+  await expect(page.locator('#fm-application-done')).toContainText('CCA-Application-2026-27-Testfamily.pdf');
+  // answers survive a reload in this tab, bank numbers do not
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('#fm-application-stu1-first'));
+  await expect(page.locator('#fm-application-stu1-first')).toHaveValue('Seoyeon');
+  await expect(page.locator('#fm-application-routing')).toHaveValue('');
+  expect(problems).toEqual([]);
+});
+
+test('teacher recommendation and statement of cooperation: PDF and email to the office', async ({ page }) => {
+  await open(page, 'forms/#recommendation', 'en');
+  const r = page.locator('#fm-recommendation');
+  await expect(r).toBeVisible();
+  await page.fill('#fm-recommendation-stuName', 'Sam Example');
+  await page.fill('#fm-recommendation-teacher', 'Pat Teacher');
+  await page.fill('#fm-recommendation-school', 'Example Elementary');
+  await r.locator('#fm-recommendation-oral input[value="sup"]').check();
+  await r.locator('#fm-recommendation-words input[value="helpful"]').check();
+  await r.locator('#fm-recommendation-recommend input[value="rec"]').check();
+  await page.fill('#fm-recommendation-tSign', 'Pat Teacher');
+  const [dl] = await Promise.all([page.waitForEvent('download'), r.locator('[data-act="send"]').click()]);
+  expect(dl.suggestedFilename()).toBe('CCA-Teacher-Recommendation-Example.pdf');
+  expect((await pdfOf(dl)).subarray(0, 5).toString()).toBe('%PDF-');
+  const mail = decodeURIComponent(await r.getAttribute('data-mailto'));
+  expect(mail).toContain('mailto:office@bvcca.com?subject=Teacher Recommendation — Sam Example');
+  expect(mail).toContain('Teacher: Pat Teacher, Example Elementary');
+
+  await page.locator('.fm-tabs a[href="#cooperation"]').click();
+  const c = page.locator('#fm-cooperation');
+  await expect(c).toBeVisible();
+  await expect(page.locator('#recommendation')).toBeHidden();
+  await page.fill('#fm-cooperation-stuName', 'Sam Example');
+  await page.selectOption('#fm-cooperation-grade', '4');
+  await page.check('#fm-cooperation-agree1');
+  await page.fill('#fm-cooperation-stuSign', 'Sam Example');
+  await page.check('#fm-cooperation-agree3');
+  await c.locator('#fm-cooperation-photo input[value="yearbook"]').check();
+  await page.fill('#fm-cooperation-signature', 'Alex Example');
+  const [dl2] = await Promise.all([page.waitForEvent('download'), c.locator('[data-act="pdf"]').click()]);
+  expect(dl2.suggestedFilename()).toBe('CCA-Statement-of-Cooperation-Example.pdf');
+});
+
+test('forms page: every language, layout and accessibility', async ({ page }) => {
+  for (const lang of ['en', 'ko', 'zh', 'es']) {
+    const problems = await open(page, 'forms/', lang);
+    await page.locator('#fm-application [data-act="pdf"]').click(); // show the error state too
+    await page.locator('#fm-application-draft input').first().check();
+    expect(await layoutIssues(page), lang).toEqual([]);
+    expect(problems, lang).toEqual([]);
+  }
+  for (const id of ['application', 'recommendation', 'cooperation']) {
+    await page.goto('forms/#' + id);
+    await page.waitForFunction(i => document.getElementById('fm-' + i), id);
+    expect(await axe(page), id).toEqual([]);
+  }
+});

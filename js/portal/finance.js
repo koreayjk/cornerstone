@@ -11,6 +11,13 @@ const RATES = {                              // annual tuition and the sheet's m
   II: { reg: 300, K: { y: 7028.89, m10: 702.89, m12: 585.74 }, '1-5': { y: 8434.91, m10: 843.50, m12: 702.91 } },
   III: { reg: 175, cls: { y: 1230.26, m10: 123.03, m12: 102.52 } }
 };
+// Editable in Settings. Defaults: 2026-27 tuition sheet, tuition brochure and Student Handbook.
+const CFG_DEFAULT = {
+  rates: RATES, dueDay: 7, sib2: 25, sib3: 50, preYear: 5, preSem: 4,
+  lateFee: 30, lateGrace: 10, autoLate: false, nsf: 25, ecRate: 7.5, satSchool: 60, detention: 7.5
+};
+S.cfg = JSON.parse(JSON.stringify(CFG_DEFAULT));
+const EXTRAS = ['ec', 'late', 'nsf', 'sat', 'det', 'other'];       // extra-charge presets
 const SCHEDULES = ['m10', 'm12', 'sem', 'year'];
 const METHODS = ['draft', 'card', 'check', 'cash'];
 const cents = x => Math.round(x * 100) / 100;
@@ -45,12 +52,12 @@ S.fin = {
 const finToday = () => S.fin.asOf || today();
 // annual tuition before discounts
 function baseAnnual(s) {
-  const r = RATES[s.plan];
+  const r = S.cfg.rates[s.plan];
   if (s.plan === 'III') return cents(r.cls.y * (s.classes || 1));
   return (r[band(s.grade)] || r['1-5']).y;
 }
 function baseMonthly(s, sch) {
-  const r = RATES[s.plan], k = sch === 'm12' ? 'm12' : 'm10';
+  const r = S.cfg.rates[s.plan], k = sch === 'm12' ? 'm12' : 'm10';
   if (s.plan === 'III') return cents(r.cls[k] * (s.classes || 1));
   return (r[band(s.grade)] || r['1-5'])[k];
 }
@@ -60,41 +67,52 @@ function siblingPct(s) {
   const fam = S.fin.students.filter(x => x.family === s.family && !x.noSibling && !x.withdrawn)
     .sort((a, b) => baseAnnual(b) - baseAnnual(a) || a.id.localeCompare(b.id));
   const i = fam.indexOf(s);
-  return i <= 0 ? 0 : i === 1 ? 25 : 50;
+  return i <= 0 ? 0 : i === 1 ? S.cfg.sib2 : S.cfg.sib3;
 }
 // the student's charges for the year: registration + tuition installments, after discounts
 function charges(s) {
-  const sib = siblingPct(s), pre = s.schedule === 'year' ? 5 : s.schedule === 'sem' ? 4 : 0;
+  const sib = siblingPct(s), pre = s.schedule === 'year' ? S.cfg.preYear : s.schedule === 'sem' ? S.cfg.preSem : 0;
   const custPct = s.disc.filter(d => d.kind === 'pct').reduce((a, d) => a + d.value, 0);
   const custAmt = s.disc.filter(d => d.kind === 'amt').reduce((a, d) => a + d.value, 0);   // dollars off each month
   const pct = Math.min(100, sib + pre + custPct);
-  const out = [{ due: iso(FIN_YEAR, 7, 1), label: 'reg', amount: RATES[s.plan].reg }];
+  const out = [{ due: iso(FIN_YEAR, 7, 1), label: 'reg', amount: S.cfg.rates[s.plan].reg }];
   if (s.schedule === 'year') {
     out.push({ due: iso(FIN_YEAR, 8, 1), label: 'year', amount: cents(Math.max(0, baseAnnual(s) * (1 - pct / 100) - custAmt * 10)) });
   } else if (s.schedule === 'sem') {
     const half = cents(Math.max(0, baseAnnual(s) / 2 * (1 - pct / 100) - custAmt * 5));
-    out.push({ due: iso(FIN_YEAR, 8, 1), label: 'sem1', amount: half }, { due: iso(FIN_YEAR + 1, 1, 7), label: 'sem2', amount: half });
+    out.push({ due: iso(FIN_YEAR, 8, 1), label: 'sem1', amount: half }, { due: iso(FIN_YEAR + 1, 1, S.cfg.dueDay), label: 'sem2', amount: half });
   } else {
     const n = s.schedule === 'm12' ? 12 : 10, each = cents(Math.max(0, baseMonthly(s, s.schedule) * (1 - pct / 100) - custAmt));
-    MONTHS.slice(0, n).forEach(mo => out.push({ due: iso(mo.y, mo.m, 7), label: mo.key, amount: each }));
+    MONTHS.slice(0, n).forEach(mo => out.push({ due: iso(mo.y, mo.m, S.cfg.dueDay), label: mo.key, amount: each }));
   }
+  (s.extras || []).forEach(x => out.push({ due: x.date, label: 'x:' + x.kind, amount: x.amount, note: x.note, xid: x.id }));
+  out.sort((a, b) => a.due.localeCompare(b.due));
   return { list: out, pct, sib, pre, custPct, custAmt };
 }
 // payments applied oldest charge first; status as of the given date
+const addDays = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10) };
+const isInstall = l => /^\d{4}-\d{2}$/.test(l) || l === 'sem1' || l === 'sem2' || l === 'year';
+function allocate(list, pool) { return list.map(c => { const cover = Math.min(pool, c.amount); pool = cents(pool - cover); return { ...c, paid: cents(cover) } }) }
 function account(s) {
-  const asOf = finToday(), ch = charges(s), pays = S.fin.payments.filter(p => p.student === s.id).sort((a, b) => a.date.localeCompare(b.date));
-  let pool = pays.reduce((a, p) => a + p.amount, 0);
-  const paid = pool;
-  const rows = ch.list.map(c => { const cover = Math.min(pool, c.amount); pool = cents(pool - cover); return { ...c, paid: cents(cover) } });
-  const dueNow = rows.filter(r => r.due <= asOf), owed = cents(dueNow.reduce((a, r) => a + r.amount, 0) - Math.min(paid, dueNow.reduce((a, r) => a + r.amount, 0)));
-  const unpaidDue = dueNow.filter(r => r.paid < r.amount);
-  const ahead = cents(paid - dueNow.reduce((a, r) => a + r.amount, 0));          // > 0: paid beyond what is due
+  const asOf = finToday(), ch = charges(s), pays = S.fin.payments.filter(p => p.student === s.id);
+  const paid = cents(pays.reduce((a, p) => a + p.amount, 0));
+  let rows = allocate(ch.list, paid);
+  // automatic late fee (Settings): one per installment still unpaid after the grace period
+  if (S.cfg.autoLate && S.cfg.lateFee > 0) {
+    const late = rows.filter(r => isInstall(r.label) && r.paid < r.amount - 0.004 && addDays(r.due, S.cfg.lateGrace) <= asOf)
+      .map(r => ({ due: addDays(r.due, S.cfg.lateGrace), label: 'x:late', amount: S.cfg.lateFee, auto: true }));
+    if (late.length) { ch.list = [...ch.list, ...late].sort((a, b) => a.due.localeCompare(b.due)); rows = allocate(ch.list, paid) }
+  }
+  const dueNow = rows.filter(r => r.due <= asOf), dueSum = dueNow.reduce((a, r) => a + r.amount, 0);
+  const owed = cents(dueSum - Math.min(paid, dueSum));
+  const unpaidDue = dueNow.filter(r => r.paid < r.amount - 0.004);
+  const ahead = cents(paid - dueSum);
   const total = cents(ch.list.reduce((a, r) => a + r.amount, 0));
   let status = 'current';
-  if (owed > 0.004) status = unpaidDue.length ? 'overdue' : 'due';
+  if (owed > 0.004) status = unpaidDue.some(r => r.due < asOf) ? 'overdue' : 'due';
   else if (ahead > 0.004) status = paid >= total - 0.004 ? 'paidFull' : 'prepaid';
   const next = rows.find(r => r.due > asOf && r.paid < r.amount);
-  return { s, ch, rows, paid: cents(paid), owed: owed > 0 ? owed : 0, ahead: ahead > 0 ? ahead : 0, total, status, unpaidDue, next, lateMonths: unpaidDue.filter(r => r.label !== 'reg').length };
+  return { s, ch, rows, paid, owed: owed > 0 ? owed : 0, ahead: ahead > 0 ? ahead : 0, total, status, unpaidDue, next, lateMonths: unpaidDue.filter(r => isInstall(r.label)).length };
 }
 
 // demo payment history, generated relative to the as-of date so the demo always looks lived-in
@@ -136,7 +154,7 @@ function finView() {
 </div>
 <div class="box"><div class="boxh"><div><h2>${esc(t('fin.title'))}</h2><div class="sub">${esc(t('fin.sub'))}</div></div>
 <div class="fin-tools"><label>${esc(t('fin.asOf'))} <input type="date" value="${asOf}" onchange="finAsOf(this.value)"></label>
-<button class="sbtn" onclick="finExport()">${esc(t('fin.export'))}</button><label class="sbtn file">${esc(t('fin.import'))}<input type="file" accept=".csv,text/csv" onchange="finImport(this)" hidden></label><button class="sbtn" onclick="finTemplate()">${esc(t('fin.template'))}</button></div></div>
+${overdue.length ? `<button class="sbtn gold" onclick="openReminders(${esc(JSON.stringify([...new Set(overdue.map(x => x.s.family))]))})">${esc(t('fin.remindAll', { n: overdue.length }))}</button>` : ''}<button class="sbtn" onclick="go('settings')">${esc(t('fin.settings'))}</button><button class="sbtn" onclick="finExport()">${esc(t('fin.export'))}</button><label class="sbtn file">${esc(t('fin.import'))}<input type="file" accept=".csv,text/csv" onchange="finImport(this)" hidden></label><button class="sbtn" onclick="finTemplate()">${esc(t('fin.template'))}</button></div></div>
 <div class="fin-bar"><div class="kids fin-filter" role="group" aria-label="${esc(t('fin.filter'))}">${['all', 'overdue', 'due', 'prepaid', 'current'].map(chip).join('')}</div>
 <input class="fin-q" type="search" placeholder="${esc(t('fin.search'))}" aria-label="${esc(t('fin.search'))}" value="${esc(F.q)}" oninput="finSearch(this.value)"></div>
 <div class="tbl-wrap"><table class="fin-t"><thead><tr><th>${esc(t('fin.th.student'))}</th><th>${esc(t('fin.th.plan'))}</th><th>${esc(t('fin.th.installment'))}</th><th>${esc(t('fin.th.discounts'))}</th><th>${esc(t('fin.th.year'))}</th><th>${esc(t('fin.th.balance'))}</th><th><span class="sr">${esc(t('fin.th.actions'))}</span></th></tr></thead><tbody>
@@ -145,12 +163,14 @@ ${shown.map(finRow).join('') || `<tr><td colspan="7" class="empty">${esc(t('fin.
 <p class="fin-note">${esc(t('fin.note'))}</p></div>`;
 }
 function finRow(a) {
-  const s = a.s, ch = a.ch, inst = ch.list.find(r => r.label !== 'reg');
+  const s = a.s, ch = a.ch, inst = ch.list.find(r => isInstall(r.label));
   const tags = [];
   if (ch.sib) tags.push(`<span class="tag gold">${esc(t('fin.d.sibling', { pct: ch.sib }))}</span>`);
   if (ch.pre) tags.push(`<span class="tag green">${esc(t('fin.d.prepay', { pct: ch.pre }))}</span>`);
   s.disc.forEach(d => tags.push(`<span class="tag">${esc(d.note || t('fin.d.custom'))} ${d.kind === 'pct' ? d.value + '%' : '−' + money(d.value)}</span>`));
-  const cells = a.rows.filter(r => r.label !== 'reg').map(r => {
+  const extras = a.rows.filter(r => r.label.startsWith('x:'));
+  if (extras.length) tags.push(`<span class="tag urgent">${esc(t('fin.extrasN', { n: extras.length, amount: money(extras.reduce((x, r) => x + r.amount, 0)) }))}</span>`);
+  const cells = a.rows.filter(r => isInstall(r.label)).map(r => {
     const st = r.paid >= r.amount - 0.004 ? (r.due > finToday() ? 'ahead' : 'paid') : r.due <= finToday() ? (r.paid > 0 ? 'partial' : 'late') : 'up';
     return `<i class="mc ${st}" title="${esc(r.label.length === 7 ? monthTxt(r.due) : t('fin.sch.' + r.label))}: ${esc(t('fin.c.' + st))} · ${money(r.paid)} / ${money(r.amount)}"></i>`;
   }).join('');
@@ -165,8 +185,8 @@ function finRow(a) {
 <td class="tags">${tags.join(' ') || '<small>—</small>'}</td>
 <td><div class="months" aria-hidden="true">${cells}</div><small>${esc(t('fin.paidOf', { paid: money(a.paid), total: money(a.total) }))}</small></td>
 <td class="bal">${bal}</td>
-<td class="act"><button class="sbtn pri" onclick="finPay('${s.id}')">${esc(t('fin.recordPay'))}</button><button class="sbtn" onclick="finEdit('${s.id}')">${esc(t('fin.setup'))}</button></td></tr>
-${S.fin.paying === s.id ? finPayForm(a) : ''}${S.fin.editing === s.id ? finEditForm(s) : ''}`;
+<td class="act"><button class="sbtn pri" onclick="finPay('${s.id}')">${esc(t('fin.recordPay'))}</button><button class="sbtn" onclick="finCharge('${s.id}')">${esc(t('fin.addCharge'))}</button><button class="sbtn" onclick="finEdit('${s.id}')">${esc(t('fin.setup'))}</button><button class="sbtn" onclick="openStatement('${esc(s.family)}')">${esc(t('fin.statement'))}</button>${a.status === 'overdue' ? `<button class="sbtn gold" onclick="openReminders(['${s.family}'])">${esc(t('fin.remind'))}</button>` : ''}</td></tr>
+${S.fin.paying === s.id ? finPayForm(a) : ''}${S.fin.editing === s.id ? finEditForm(s) : ''}${S.fin.charging === s.id ? finChargeForm(s) : ''}`;
 }
 function finPayForm(a) {
   const amt = a.owed || (a.next ? cents(a.next.amount - a.next.paid) : 0);
@@ -203,9 +223,9 @@ function finEditForm(s) {
 function finFilter(k) { S.fin.filter = k; render() }
 function finSearch(v) { S.fin.q = v; const pos = v.length; render(); const i = document.querySelector('.fin-q'); if (i) { i.focus(); i.setSelectionRange(pos, pos) } }
 function finAsOf(v) { S.fin.asOf = v || null; render() }
-function finPay(id) { S.fin.paying = S.fin.paying === id ? null : id; S.fin.editing = null; render(); const i = document.querySelector('.fin-form input[name=amount]'); if (i) i.focus() }
-function finEdit(id) { S.fin.editing = S.fin.editing === id ? null : id; S.fin.paying = null; render(); const i = document.querySelector('.fin-form select'); if (i) i.focus() }
-function finClose() { S.fin.editing = S.fin.paying = null; render() }
+function finPay(id) { S.fin.paying = S.fin.paying === id ? null : id; S.fin.editing = S.fin.charging = null; render(); const i = document.querySelector('.fin-form input[name=amount]'); if (i) i.focus() }
+function finEdit(id) { S.fin.editing = S.fin.editing === id ? null : id; S.fin.paying = S.fin.charging = null; render(); const i = document.querySelector('.fin-form select'); if (i) i.focus() }
+function finClose() { S.fin.editing = S.fin.paying = S.fin.charging = null; render() }
 function finSavePay(e, id) {
   e.preventDefault(); const f = new FormData(e.target), amount = cents(parseFloat(f.get('amount')));
   if (!(amount > 0)) return;
@@ -234,7 +254,7 @@ function download(name, text) {
 function finExport() {
   const head = ['student_id', 'name', 'family', 'grade', 'plan', 'classes', 'schedule', 'sibling_discount_pct', 'prepay_discount_pct', 'custom_pct', 'custom_amount_per_month', 'custom_note', 'installment', 'year_total', 'paid', 'balance_due', 'credit', 'status'];
   const rows = S.fin.students.map(account).map(a => [a.s.id, a.s.name, a.s.family, a.s.grade, a.s.plan, a.s.classes || '', a.s.schedule, a.ch.sib, a.ch.pre, a.ch.custPct || '', a.ch.custAmt || '', (a.s.disc[0] || {}).note || '',
-    (a.ch.list.find(r => r.label !== 'reg') || {}).amount, a.total, a.paid, a.owed, a.ahead, a.status]);
+    (a.ch.list.find(r => isInstall(r.label)) || {}).amount, a.total, a.paid, a.owed, a.ahead, a.status]);
   const pays = [['payment_date', 'student_id', 'amount', 'method', 'note'], ...S.fin.payments.map(p => [p.date, p.student, p.amount, p.method, p.note])];
   download(`tuition-${finToday()}.csv`, [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n\r\n' + pays.map(r => r.map(csvCell).join(',')).join('\r\n'));
   toast(t('fin.exported'));

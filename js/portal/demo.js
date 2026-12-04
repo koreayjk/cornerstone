@@ -161,6 +161,7 @@ doc: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>',
 cal: '<path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5"/>',
 inbox: '<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5"/>',
 check: '<path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 5-5"/>',
+roster: '<path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/>',
 money: '<path d="M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01"/>',
 users: '<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-5-6.7"/>'
 };
@@ -193,7 +194,7 @@ if (S.role === 'teacher') return [['home', 'dashboard', 'home'], ['ann', 'postNo
 const pend = S.requests.filter(r => r.status < 2).length;
 const inv = S.accounts.filter(a => a.status === 'invited').length;
 const late = typeof account === 'function' ? S.fin.students.map(account).filter(x => x.status === 'overdue').length : 0;
-return [['home', 'dashboard', 'home'], ['doc', 'requests', 'inbox', pend], ['fin', 'tuition', 'money', late], ['people', 'accounts', 'users', inv], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['cal', 'calendar', 'cal']];
+return [['home', 'dashboard', 'home'], ['doc', 'requests', 'inbox', pend], ['students', 'students', 'roster'], ['fin', 'tuition', 'money', late], ['people', 'accounts', 'users', inv], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['cal', 'calendar', 'cal']];
 }
 function renderNav() {
 const items = navItems();
@@ -227,7 +228,7 @@ renderMe(); renderNav();
 const titles = {
   parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', doc: 'documents', cal: 'calendar' },
   teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', cal: 'calendar' },
-  admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', fin: 'tuition', people: 'accounts', cal: 'calendar' } }[S.role];
+  admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', cal: 'calendar' } }[S.role];
 if (!titles[S.view]) S.view = 'home';
 document.getElementById('ptitle').textContent = t('title.' + titles[S.view]);
 const V = { parent: P, teacher: T, admin: A }[S.role];

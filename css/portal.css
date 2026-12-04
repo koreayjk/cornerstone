@@ -271,3 +271,61 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .pwa-row{margin-top:14px}.pwa-row .hint{margin:0}
 .doc-actions{flex-wrap:wrap}
 .legal-links a{text-decoration:underline;text-underline-offset:2px}
+/* ---------- tuition & billing (office) ---------- */
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-bottom:24px}
+.fin-kpi .kpi b{font-size:32px;white-space:nowrap}
+.kpi b.neg,.fin-t b.neg{color:#9B3B2A}
+.fin-t b.pos{color:#2D6A42}
+.fin-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fin-tools label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.fin-tools input[type=date]{font:inherit;font-size:12.5px;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+.fin-tools .file{cursor:pointer;color:var(--ink)}
+.fin-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;margin:6px 0 10px}
+.fin-filter{margin:0}
+.fin-filter button span{opacity:.6;margin-left:2px}
+.fin-q{font:inherit;font-size:13px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;min-width:220px}
+.fin-t td{vertical-align:top;padding:14px 8px}
+.fin-t td small{display:block;color:var(--muted);font-size:11.5px;margin-top:3px}
+.fin-t td b{font-weight:600}
+.fin-t .tags .tag{display:inline-block;margin:0 4px 4px 0;letter-spacing:.04em;text-transform:none;font-size:11px}
+.fin-t .bal{white-space:nowrap}
+.fin-t .act{white-space:nowrap;text-align:right}
+.fin-t .act .sbtn{margin-left:6px}
+.fin-t tr.st-overdue td:first-child{box-shadow:inset 3px 0 0 #C0574A}
+.months{display:flex;gap:3px}
+.mc{display:block;width:12px;height:18px;border-radius:3px;background:#ECEBE7}
+.mc.paid{background:#5E9C73}.mc.ahead{background:#9CC9A9}.mc.partial{background:#E3C46E}.mc.late{background:#C0574A}.mc.up{background:#ECEBE7}
+.fin-form td{background:#FAF9F6}
+.fin-form form{display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end}
+.fin-form h3{width:100%;font-size:15px;font-weight:600}
+.fin-form label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:var(--muted);font-weight:600}
+.fin-form label.wide{flex:1;min-width:200px}
+.fin-form label.chk{flex-direction:row;align-items:center;font-weight:500;color:var(--ink);font-size:12.5px}
+.fin-form input:not([type=checkbox]),.fin-form select{font:inherit;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-width:130px}
+.fin-form .btns{display:flex;gap:8px}
+.fin-form .hist{width:100%;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
+.fin-form .hist b{color:var(--ink);width:100%}
+.fin-form .hist .link{border:0;background:none;color:#9B3B2A;font-size:15px;line-height:1;margin-left:4px;cursor:pointer}
+.fin-note{font-size:11.5px;color:var(--muted);margin-top:14px;width:100%}
+@media (max-width:1100px){.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.grid4{gap:10px}.fin-kpi .kpi b{font-size:24px}.fin-q{min-width:0;width:100%}}
+.fin-tools label,.fin-tools .file{text-transform:none;letter-spacing:0;font-weight:500}
+@media (max-width:700px){
+.fin-t thead{display:none}
+.fin-t,.fin-t tbody{display:block}
+.fin-t tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 14px;padding:14px 0 14px 10px;border-bottom:1px solid var(--line)}
+.fin-t td{border:0;padding:0}
+.fin-t td:first-child,.fin-t td.tags,.fin-t td:nth-child(5),.fin-t td.act{grid-column:1/-1}
+.fin-t td.tags:has(small:only-child){display:none}
+.fin-t .act{text-align:left}.fin-t .act .sbtn{margin:4px 6px 0 0}
+.fin-t tr.fin-form{display:block;padding:0}
+.fin-form td{display:block;padding:14px}
+.fin-form label{width:100%}.fin-form input:not([type=checkbox]),.fin-form select{min-width:0;width:100%}
+}
+/* grades table on report cards / transcripts */
+.doc-t{width:100%;border-collapse:collapse;margin:6px 0 10px;font-family:var(--sans)}
+.doc-t th{font-size:9.5px;letter-spacing:.14em;color:#777;border-bottom:1.5px solid var(--gold);padding:6px 4px;text-align:left}
+.doc-t td{font-size:12.5px;padding:8px 4px;border-bottom:1px solid #e5e5e5}
+.doc-t td:last-child{font-weight:700}
+.doc-foot{font-size:12px !important;color:#555}
+.unoff{font-family:var(--sans);font-size:10px !important;letter-spacing:.16em;font-weight:700;color:var(--gold-ink)}

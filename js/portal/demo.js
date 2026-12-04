@@ -161,6 +161,7 @@ doc: '<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>',
 cal: '<path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5"/>',
 inbox: '<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5"/>',
 check: '<path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 5-5"/>',
+money: '<path d="M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01"/>',
 users: '<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-5-6.7"/>'
 };
 const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
@@ -191,7 +192,8 @@ const um = myThreads().filter(x => x.unreadT).length;
 if (S.role === 'teacher') return [['home', 'dashboard', 'home'], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['acad', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['cal', 'calendar', 'cal']];
 const pend = S.requests.filter(r => r.status < 2).length;
 const inv = S.accounts.filter(a => a.status === 'invited').length;
-return [['home', 'dashboard', 'home'], ['doc', 'requests', 'inbox', pend], ['people', 'accounts', 'users', inv], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['cal', 'calendar', 'cal']];
+const late = typeof account === 'function' ? S.fin.students.map(account).filter(x => x.status === 'overdue').length : 0;
+return [['home', 'dashboard', 'home'], ['doc', 'requests', 'inbox', pend], ['fin', 'tuition', 'money', late], ['people', 'accounts', 'users', inv], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['cal', 'calendar', 'cal']];
 }
 function renderNav() {
 const items = navItems();
@@ -225,7 +227,7 @@ renderMe(); renderNav();
 const titles = {
   parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', doc: 'documents', cal: 'calendar' },
   teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', cal: 'calendar' },
-  admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', people: 'accounts', cal: 'calendar' } }[S.role];
+  admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', fin: 'tuition', people: 'accounts', cal: 'calendar' } }[S.role];
 if (!titles[S.view]) S.view = 'home';
 document.getElementById('ptitle').textContent = t('title.' + titles[S.view]);
 const V = { parent: P, teacher: T, admin: A }[S.role];
@@ -330,7 +332,7 @@ ${gradesOf(c).map(g => `<tr><td><b style="font-weight:600">${g.c}</b>${g.updated
 </table></div></div>
 <div><div class="box kpi" style="margin-bottom:18px"><span>${esc(t('kpi.present'))}</span><b>${att.present}</b><small>${esc(t('kpi.daysSemester'))}</small></div>
 <div class="box kpi" style="margin-bottom:18px"><span>${esc(t('kpi.absentTardy'))}</span><b>${att.absent} · ${att.tardy}</b><small>${esc(t('kpi.excused', { n: att.excused, date: fmt.day(att.excusedOn) }))}</small>${att.today ? `<small class="today">${esc(t('att.today', { status: t('att.s.' + att.today) }))}</small>` : ''}</div>
-<div class="box"><h2>${esc(t('acad.needReport'))}</h2><div class="sub">${esc(t('acad.needReportSub'))}</div><button class="sbtn gold" onclick="go('doc')">${esc(t('acad.requestDoc'))}</button></div></div></div>`;
+<div class="box"><h2>${esc(t('acad.needReport'))}</h2><div class="sub">${esc(t('acad.needReportSub'))}</div><button class="sbtn gold" onclick="go('doc')">${esc(t('acad.requestDoc'))}</button> <button class="sbtn" onclick="unofficialReport()">${esc(t(c.grade >= 9 ? 'acad.unofficialTranscript' : 'acad.unofficialReport'))}</button></div></div></div>`;
 },
 doc() {
 const c = kid();
@@ -637,31 +639,73 @@ const bodies = {
   attendance: [P('This is to certify that ', B(s.name), ` (Student ID: ${s.id}) has attended ${school} in ${grade} during the Fall Semester 2026, with an attendance rate of 98%.`)],
   goodStanding: [P('This letter confirms that ', B(s.name), `, a ${grade} student (Student ID: ${s.id}), is a student in good standing academically, spiritually and behaviorally at ${school}.`)]
 };
+// report cards and transcripts carry the student's grades (from the live gradebook) and attendance
+const gt = gradeTable(s, r.type);
+if (gt) { bodies.reportCard = gt.body; bodies.transcript = gt.body }
 const ref = `CCA-${r.id}`;
-return {
+if (r.unofficial) return { ...docBase(), title: (r.type === 'transcript' ? 'UNOFFICIAL TRANSCRIPT' : 'REPORT CARD — UNOFFICIAL COPY'), ref: `${s.id} · unofficial` };
+return docBase();
+function docBase() { return {
   school, address: '3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200', date: 'November 20, 2026', ref, type, title: type.toUpperCase(),
   salutation: 'To Whom It May Concern:',
   body: bodies[r.type] || [P('This document certifies the requested record — ', B(type), ' — for ', B(s.name), ` (Student ID: ${s.id}), ${grade}, issued by the Office of the Registrar of ${school}.`)],
   closing: 'Should you require further information, please contact the school office at (979) 694-8200.',
   signer: 'Head of School', signerLine: `Head of School · ${school}`,
   demo: 'Demo document — layout preview only. Not an official record.',
-  file: `${ref}-${r.type}.pdf`
-};
+  file: `${r.unofficial ? s.id + '-unofficial' : ref}-${r.type}.pdf`,
+  table: gt ? gt.table : null,
+  unofficial: !!r.unofficial
+} }
 }
+// grade points: 4.0 scale, +1 for AP, honors and dual credit (5.0), per the school's grading policy
+const WEIGHTED = /\b(AP|Honors|Dual Credit)\b/i;
+function gradePoints(letter, course) {
+  const base = { 'A+': 4, A: 4, 'A-': 4, 'B+': 3, B: 3, 'B-': 3, 'C+': 2, C: 2, 'C-': 2, D: 1, F: 0 }[letter] ?? 0;
+  return { u: base, w: base + (WEIGHTED.test(course) && base > 0 ? 1 : 0) };
+}
+function gradeTable(s, type) {
+  if (type !== 'reportCard' && type !== 'transcript') return null;
+  const gs = gradesOf(s), att = attendanceOf(s), grade = `Grade ${s.grade}`;
+  const P = (...parts) => parts.map(x => typeof x === 'string' ? { t: x } : x), B = t => ({ t, b: true });
+  const attLine = `Attendance this semester: ${att.present} days present, ${att.absent} absent (${att.excused} excused), ${att.tardy} tardy.`;
+  if (type === 'transcript' && s.grade >= 9) {
+    const pts = gs.map(g => gradePoints(g.g, g.c)), credits = gs.length;          // demo: one credit per full-year course
+    const gpaU = (pts.reduce((a, x) => a + x.u, 0) / credits).toFixed(2), gpaW = (pts.reduce((a, x) => a + x.w, 0) / credits).toFixed(2);
+    return {
+      body: [P('This transcript records the coursework of ', B(s.name), ` (Date of Birth: ${s.dob}; Student ID: ${s.id}), ${grade}, at Brazos Valley Cornerstone Christian Academy for the 2026–2027 school year to date.`)],
+      table: { cols: ['Course', 'Credit', 'Grade', 'Points'], widths: [0.52, 0.16, 0.16, 0.16],
+        rows: gs.map((g, i) => [g.c, '1.0', g.g, pts[i].w.toFixed(1)]),
+        foot: [`Credits attempted: ${credits}.0 · GPA ${gpaW} weighted (5.0 scale for AP, honors and dual credit) · ${gpaU} unweighted (4.0)`, attLine] }
+    };
+  }
+  return {
+    body: [P('This report card records the grades of ', B(s.name), ` (Student ID: ${s.id}), ${grade}, for the Fall Semester 2026 to date.`)],
+    table: { cols: ['Course', 'Teacher', 'Average', 'Grade'], widths: [0.44, 0.28, 0.14, 0.14],
+      rows: gs.map(g => [g.c, g.t, `${g.p}%`, g.g]),
+      foot: [s.grade >= 6 ? 'Scale: A 90–100 · B 80–89 · C 70–79 · F 69 or below. Major grades 60%, teacher discretion 40%.' : 'Scale: A+ 97–100 · A 94–96 · A- 90–93 · B+ 87–89 · B 84–86 · B- 80–83 · C+ 77–79 · C 74–76 · C- 70–73 · D 66–69 · F 65 or below.', attLine] }
+  };
+}
+// unofficial report card a parent can download straight from Academics (not a certified copy)
+function unofficialReport() {
+  const c = kid();
+  S.tmpReq = { id: 'rc', student: c.key, type: c.grade >= 9 ? 'transcript' : 'reportCard', unofficial: true };
+  openDoc('rc');
+}
+const findReq = id => id === 'rc' ? S.tmpReq : S.requests.find(x => x.id === id);
 function openDoc(id) {
-const r = S.requests.find(x => x.id === id); if (S.role === 'parent') r.dl = true;
+const r = findReq(id); if (S.role === 'parent' && !r.unofficial) r.dl = true;
 const c = docContent(r), para = runs => `<p>${runs.map(x => x.b ? `<b>${esc(x.t)}</b>` : esc(x.t)).join('')}</p>`;
 document.getElementById('doc').innerHTML = `
-<div class="doc-actions"><button onclick="closeModal()">${esc(t('docm.close'))}</button><button onclick="window.print()">${esc(t('docm.print'))}</button><button class="pri" onclick="downloadDocPdf(${r.id}, this)">${esc(t('docm.pdf'))}</button></div>
+<div class="doc-actions"><button onclick="closeModal()">${esc(t('docm.close'))}</button><button onclick="window.print()">${esc(t('docm.print'))}</button><button class="pri" onclick="downloadDocPdf(${typeof r.id === 'string' ? `'${r.id}'` : r.id}, this)">${esc(t('docm.pdf'))}</button></div>
 <div lang="en">
 <div class="lh"><svg viewBox="0 0 44 52"><use href="#crest"/></svg>
 <div><b>${esc(c.school)}</b><small>${esc(c.address)}</small></div></div>
 <p style="text-align:right">${esc(c.date)}<br><small style="color:#888">Ref. ${esc(c.ref)}</small></p>
 <h2>${esc(c.title)}</h2>
-<p>${esc(c.salutation)}</p>${c.body.map(para).join('')}
+${c.unofficial ? '<p class="unoff">FOR FAMILY REFERENCE · NOT A CERTIFIED RECORD</p>' : ''}<p>${esc(c.salutation)}</p>${c.body.map(para).join('')}${c.table ? `<table class="doc-t"><tr>${c.table.cols.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${c.table.rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>${c.table.foot.map(f => `<p class="doc-foot">${esc(f)}</p>`).join('')}` : ''}
 <p>${esc(c.closing)}</p>
 <div class="sig"><div><p style="margin:0">Sincerely,</p><div style="font-family:var(--serif);font-style:italic;font-size:30px;margin:18px 0 4px;color:var(--navy)">${esc(c.signer)}</div><p style="margin:0;border-top:1px solid #ccc;padding-top:6px;font-size:12px">${esc(c.signerLine)}</p></div>
-<div class="seal">Official<br>Cornerstone<br>Seal<br>· 2002 ·</div></div>
+${c.unofficial ? '' : '<div class="seal">Official<br>Cornerstone<br>Seal<br>· 2002 ·</div>'}</div>
 <p style="margin-top:40px;font-size:11px;color:#777;text-align:center">${esc(c.demo)}</p></div>`;
 openModal();
 }

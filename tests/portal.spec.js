@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const { LANGS, open, layoutIssues, axe } = require('./helpers');
 
-const VIEWS = { parent: ['home', 'ann', 'msg', 'acad', 'doc', 'cal'], teacher: ['home', 'ann', 'msg', 'acad', 'att', 'cal'], admin: ['home', 'doc', 'people', 'ann', 'msg', 'cal'] };
+const VIEWS = { parent: ['home', 'ann', 'msg', 'acad', 'doc', 'cal'], teacher: ['home', 'ann', 'msg', 'acad', 'att', 'cal'], admin: ['home', 'doc', 'fin', 'people', 'ann', 'msg', 'cal'] };
 
 for (const lang of LANGS) {
   test(`portal [${lang}]: every role, view and child renders cleanly`, async ({ page }, info) => {
@@ -26,7 +26,7 @@ for (const lang of LANGS) {
 test('mobile tab bar shows every item for each role', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile', 'mobile only');
   await open(page, 'portal/', 'en');
-  for (const [role, n] of [['parent', 6], ['teacher', 6], ['admin', 6]]) {
+  for (const [role, n] of [['parent', 6], ['teacher', 6], ['admin', 7]]) {
     await page.evaluate(r => enter(r), role);
     await expect(page.locator('#mtab button')).toHaveCount(n);
   }
@@ -233,4 +233,53 @@ test('supply lists, handbook and application are downloadable PDFs', async ({ re
     expect(r.ok(), f).toBe(true);
     expect((await r.body()).subarray(0, 5).toString(), f).toBe('%PDF-');
   }
+});
+
+test('tuition: discounts, arrears, payments and spreadsheet exchange', async ({ page }) => {
+  await open(page, 'portal/', 'en');
+  await page.evaluate(() => { enter('admin'); go('fin') });
+  // sibling discount: the Martinez family's third child gets 50% off (Plan II K, 12 months: 585.74 → 292.87)
+  const mia = page.locator('tr', { hasText: 'Mia Martinez' }).first();
+  await expect(mia).toContainText('Sibling 50%');
+  await expect(mia).toContainText('$292.87');
+  // prepaying the year takes 5% off: 9,842.13 × 0.95
+  await expect(page.locator('tr', { hasText: 'Emma Johnson' }).first()).toContainText('$9,350.02');
+  // Noah is behind two drafts; recording the amount due brings the account current
+  const noah = () => page.locator('tr', { hasText: 'Noah Williams' }).first();
+  await expect(noah()).toHaveClass(/st-overdue/);
+  await page.click('.fin-filter button:has-text("Overdue")');
+  await expect(page.locator('.fin-t tbody tr').filter({ hasText: 'Noah Williams' })).toHaveCount(1);
+  await noah().getByRole('button', { name: 'Record payment' }).click();
+  await page.locator('.fin-form button:has-text("Save")').click();
+  await page.click('.fin-filter button:has-text("All")');
+  await expect(noah()).not.toHaveClass(/st-overdue/);
+  // a custom discount changes the installment
+  await page.locator('tr', { hasText: 'Ava Brown' }).first().getByRole('button', { name: 'Setup' }).click();
+  await page.fill('.fin-form input[name=pct]', '10');
+  await page.fill('.fin-form input[name=note]', 'Staff');
+  await page.locator('.fin-form button:has-text("Save")').click();
+  await expect(page.locator('tr', { hasText: 'Ava Brown' }).first()).toContainText('$759.15');      // 843.50 × 0.9
+  // export: one CSV with the accounts and the payment ledger
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('text=Export to Excel (CSV)')]);
+  const csv = fs.readFileSync(await dl.path(), 'utf8');
+  expect(csv.split('\r\n')[0]).toContain('student_id,name,family,grade,plan');
+  expect(csv).toContain('payment_date,student_id,amount,method,note');
+  // import: payments from a spreadsheet (bad rows are skipped)
+  const r = await page.evaluate(() => finImportText('payment_date,student_id,amount,method\r\n2026-12-01,S111,246.06,check\r\n2026-12-01,S999,10,cash\r\nnot-a-date,S101,5,cash\r\n'));
+  expect(r).toEqual({ added: 1, skipped: 2 });
+});
+
+test('report cards and transcripts list the grades and GPA', async ({ page }) => {
+  await open(page, 'portal/', 'en');
+  await page.evaluate(() => { enter('parent'); pickChild(0); go('acad') });
+  await page.getByRole('button', { name: 'Download transcript (unofficial)' }).click();
+  const doc = page.locator('#doc');
+  await expect(doc).toContainText('UNOFFICIAL TRANSCRIPT');
+  await expect(doc.locator('.doc-t tr')).toHaveCount(7);                       // header + 6 courses
+  await expect(doc).toContainText('GPA 4.00 weighted');                        // English II (Honors) earns a 5.0
+  await expect(doc.locator('.seal')).toHaveCount(0);
+  await page.evaluate(() => { closeModal(); pickChild(1); go('acad') });
+  await page.getByRole('button', { name: 'Download report card (unofficial)' }).click();
+  await expect(doc).toContainText('Bible');
+  await expect(doc.locator('.doc-t tr').nth(5)).toContainText('A+');           // Bible 97% on the grades 1–5 scale
 });

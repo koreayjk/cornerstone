@@ -51,6 +51,7 @@ async function buildDocPdf(c) {
   right(c.date, 11, F.serif, ink); y -= 14;
   right(`Ref. ${c.ref}`, 9, F.sans, muted);
 
+  if (c.unofficial) { const u = 'FOR FAMILY REFERENCE · NOT A CERTIFIED RECORD'; page.drawText(u, { x: L, y: y + 14, size: 8, font: F.sansB, color: gold }) }
   // title
   y -= 42;
   const tw = F.sansB.widthOfTextAtSize(c.title, 15);
@@ -81,6 +82,20 @@ async function buildDocPdf(c) {
   y -= 40;
   paragraph([{ t: c.salutation }]);
   c.body.forEach(paragraph);
+  if (c.table) {                                   // grades table (report card / transcript)
+    const tb = c.table, xs = [L]; tb.widths.forEach(w => xs.push(xs[xs.length - 1] + w * W));
+    const cell = (txt, i, font, color) => {
+      let t = String(txt); const max = xs[i + 1] - xs[i] - 8;
+      while (font.widthOfTextAtSize(t, 9.5) > max && t.length > 3) t = t.slice(0, -2) + '…';
+      page.drawText(t, { x: xs[i] + 4, y, size: 9.5, font, color });
+    };
+    y -= 2;
+    tb.cols.forEach((h, i) => cell(h.toUpperCase(), i, F.sansB, muted)); y -= 6;
+    page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.8, color: gold }); y -= 14;
+    tb.rows.forEach(r => { r.forEach((v, i) => cell(v, i, i === r.length - 1 ? F.sansB : F.sans, ink)); y -= 6; page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.4, color: rgb(0.85, 0.85, 0.85) }); y -= 13 });
+    y -= 4;
+    tb.foot.forEach(f => paragraph([{ t: f }]));
+  }
   paragraph([{ t: c.closing }]);
 
   // signature and seal
@@ -91,10 +106,12 @@ async function buildDocPdf(c) {
   page.drawLine({ start: { x: L, y: sigY - 10 }, end: { x: L + 250, y: sigY - 10 }, thickness: 0.6, color: rgb(0.8, 0.8, 0.8) });
   page.drawText(c.signerLine, { x: L, y: sigY - 24, size: 8.5, font: F.sans, color: muted });
   const cx = R - 52, cy = sigY + 10;
+  if (!c.unofficial) {
   page.drawCircle({ x: cx, y: cy, size: 46, borderColor: gold, borderWidth: 1.5 });
   page.drawImage(crest, { x: cx - 12 * CREST_RATIO, y: cy + 6, width: 24 * CREST_RATIO, height: 24 });
   [['OFFICIAL SEAL', 6.5, cy - 8], ['CORNERSTONE', 6.5, cy - 17], ['· 2002 ·', 6.5, cy - 26]].forEach(([s, z, yy]) =>
     page.drawText(s, { x: cx - F.sansB.widthOfTextAtSize(s, z) / 2, y: yy, size: z, font: F.sansB, color: gold }));
+  }
 
   // demo notice
   const dw = F.sans.widthOfTextAtSize(c.demo, 8);
@@ -103,7 +120,7 @@ async function buildDocPdf(c) {
 }
 
 async function downloadDocPdf(id, btn) {
-  const r = S.requests.find(x => x.id === id), c = docContent(r);
+  const r = findReq(id), c = docContent(r);
   if (btn) btn.disabled = true;
   try {
     const bytes = await buildDocPdf(c);

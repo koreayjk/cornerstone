@@ -48,9 +48,16 @@ async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, 
       writes.push({ table, m, id, body });
       if (m === 'POST') for (const b of Array.isArray(body) ? body : [body]) rowsOf.push({ id: 'r' + (table === 'events' ? rowsOf.length + 1 : ++n), created_at: new Date().toISOString(), read_at: null, ...b });
       // PostgREST filters on writes: col=eq.x / neq.x / is.null
-      const hit = r => [...url.searchParams].every(([k, v]) => k === 'select' || (v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('neq.') ? String(r[k]) !== v.slice(4) : v === 'is.null' ? r[k] == null : true));
+      const hit = r => [...url.searchParams].every(([k, v]) => k === 'select' || k === 'on_conflict' || k === 'columns' || (v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('neq.') ? String(r[k]) !== v.slice(4) : v === 'is.null' ? r[k] == null
+        : v.startsWith('in.(') ? v.slice(4, -1).split(',').map(x => x.replace(/^"|"$/g, '')).includes(String(r[k])) : true));
       if (m === 'PATCH') rowsOf.filter(hit).forEach(r => Object.assign(r, body));
-      if (m === 'DELETE') rowsOf.splice(rowsOf.findIndex(hit), 1);
+      if (m === 'DELETE') for (let i = rowsOf.length - 1; i >= 0; i--) if (hit(rowsOf[i])) rowsOf.splice(i, 1);
+      // upsert: merge into the row with the same conflict columns
+      const conflict = url.searchParams.get('on_conflict');
+      if (m === 'POST' && conflict) {
+        const cols = conflict.split(','), added = rowsOf.splice(rowsOf.length - (Array.isArray(body) ? body.length : 1));
+        for (const r of added) { const same = rowsOf.find(x => cols.every(c => x[c] === r[c])); if (same) Object.assign(same, r, { id: same.id }); else rowsOf.push(r) }
+      }
       return route.fulfill({ status: m === 'POST' ? 201 : 204 });
     }
     return json(route, []);
@@ -316,4 +323,84 @@ test('a teacher without classes or conversations sees an explanation', async ({ 
   await signIn(page, 'teacher@example.com');
   await page.evaluate(() => go('msg'));
   await expect(page.locator('#pbody .empty')).toContainText('No conversations yet');
+});
+
+// grades & attendance
+const KID = { id: 's-1', first_name: 'Demo', last_name: 'Student', grade: 10, student_code: null, dob: null, entered_on: null, is_international: false };
+test('office sets up a class, grades it and takes attendance', async ({ page }, info) => {
+  const accounts = [
+    { id: 'u-office', role: 'admin', full_name: 'Office Tester', email: 'office@example.com', lang: 'en', invited_at: '2026-12-01T00:00:00Z', last_sign_in_at: '2026-12-05T00:00:00Z', students: [] },
+    { id: 'u-teacher', role: 'teacher', full_name: 'Mrs. Demo Teacher', email: 'teacher@example.com', lang: 'en', invited_at: '2026-12-01T00:00:00Z', last_sign_in_at: null, students: [] }];
+  const tables = { students: [KID, { ...KID, id: 's-2', first_name: 'Sample', last_name: 'Child' }], classes: [], enrollments: [], grades: [], attendance: [] };
+  const writes = await mockSupabase(page, { accounts, tables });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('gb'));
+  await expect(page.locator('#pbody .empty')).toContainText('Create one under Classes');
+  // a class with a teacher and one student
+  await page.evaluate(() => go('classes'));
+  await expect(page.locator('#ptitle')).toHaveText('Classes');
+  await page.getByRole('button', { name: 'Add class' }).click();
+  await page.fill('#lcName', 'English II');
+  await page.fill('#lcPeriod', '2');
+  await page.selectOption('#lcTeacher', 'u-teacher');
+  await page.locator('#lcKids input[value="s-1"]').check();
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#pbody .acct')).toContainText('English II · Period 2');
+  await expect(page.locator('#pbody .acct')).toContainText('Mrs. Demo Teacher');
+  const cls = writes.find(w => w.table === 'classes' && w.m === 'POST').body;
+  expect(cls).toMatchObject({ name: 'English II', division: 'upper', period: 2, teacher_id: 'u-teacher' });
+  expect(writes.find(w => w.table === 'enrollments' && w.m === 'POST').body).toEqual([{ student_id: 's-1', class_id: cls.id }]);
+  // gradebook: a major and a daily grade -> 60/40
+  await page.evaluate(() => go('gb'));
+  await page.fill('#gbNew', 'Unit test'); await page.getByRole('button', { name: 'Add assignment' }).click();
+  await page.fill('#gbNew', 'Homework'); await page.selectOption('#gbKind', 'daily'); await page.getByRole('button', { name: 'Add assignment' }).click();
+  await page.getByLabel('Demo Student — Unit test').fill('90');
+  await page.getByLabel('Demo Student — Homework').fill('70');
+  await expect(page.locator('#gbavg-s-1')).toHaveText('82% · B');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.getByRole('button', { name: 'Save grades' }).click();
+  await expect(page.locator('#gbDirty')).toBeHidden();
+  const g = writes.filter(w => w.table === 'grades' && w.m === 'POST').at(-1).body;
+  expect(g).toEqual(expect.arrayContaining([expect.objectContaining({ student_id: 's-1', class_id: cls.id, label: 'Unit test', kind: 'major', score: 90 }), expect.objectContaining({ label: 'Homework', kind: 'daily', score: 70 })]));
+  await expect(page.locator('#gbavg-s-1')).toHaveText('82% · B');
+  // attendance
+  await page.evaluate(() => go('att'));
+  await page.locator('label.s-tardy').click();
+  await page.getByRole('button', { name: 'Save attendance' }).click();
+  await expect(page.locator('.tag.green')).toBeVisible();
+  expect(writes.find(w => w.table === 'attendance' && w.m === 'POST').body).toEqual([expect.objectContaining({ student_id: 's-1', status: 'tardy', recorded_by: 'u-office' })]);
+  problems.push(...await layoutIssues(page, '#portal'));
+  expect(problems).toEqual([]);
+});
+
+test('a parent sees grades, the weighted average and attendance', async ({ page }, info) => {
+  const term = await (async () => { const d = new Date(); return d.getMonth() >= 7 ? `Fall ${d.getFullYear()}` : `Spring ${d.getFullYear()}` })();
+  const d0 = new Date(); const day = n => { const d = new Date(d0); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10) };
+  const tables = {
+    students: [KID],
+    classes: [{ id: 'c-1', name: 'English II', division: 'upper', period: 2, teacher_id: 'u-teacher', teacher: { full_name: 'Mrs. Demo Teacher' } }],
+    enrollments: [{ student_id: 's-1', class_id: 'c-1' }],
+    grades: [{ id: 'g1', student_id: 's-1', class_id: 'c-1', term, label: 'Unit test', score: 95, kind: 'major' }, { id: 'g2', student_id: 's-1', class_id: 'c-1', term, label: 'Homework', score: 60, kind: 'daily' }],
+    attendance: [{ id: 'a1', student_id: 's-1', date: day(2), status: 'present' }, { id: 'a2', student_id: 's-1', date: day(1), status: 'tardy' }, { id: 'a3', student_id: 's-1', date: day(0), status: 'absent' }]
+  };
+  await mockSupabase(page, { role: 'parent', tables });
+  const problems = await open(page, 'portal/', 'ko');
+  await signIn(page, 'lee.family@example.com');
+  await page.evaluate(() => go('acad'));
+  await expect(page.locator('#ptitle')).toHaveText('학업');
+  const row = page.locator('.acadt tr', { hasText: 'English II' });
+  await expect(row).toContainText('81%');           // 95 × 0.6 + 60 × 0.4
+  await expect(row.locator('.grade')).toHaveText('B');
+  await expect(row).toContainText('Mrs. Demo Teacher');
+  await row.locator('summary').click();
+  await expect(row.locator('.live-asg')).toContainText('Homework · 일일 평가');
+  await expect(page.locator('.kpi').first().locator('b')).toHaveText('2');
+  await expect(page.locator('.kpi').nth(1).locator('b')).toHaveText('1 · 1');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  expect(problems).toEqual([]);
 });

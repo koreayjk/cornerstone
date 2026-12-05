@@ -100,7 +100,7 @@ async function liveEnter(user) {
     return liveMsg(t('live.noProfile'), true);
   }
   LIVE.user = user; LIVE.profile = profile;
-  await Promise.all([liveReload(), liveLoadAnns(), liveLoadMsgs(), profile.role === 'admin' ? liveLoadOffice() : null]);
+  await Promise.all([liveReload(), liveLoadAnns(), liveLoadMsgs(), liveLoadSchool(), profile.role === 'admin' ? liveLoadOffice() : null]);
   liveListen();
   S.role = 'live'; S.view = 'ann'; S.calMonth = null;
   document.body.classList.add('is-live');
@@ -143,8 +143,10 @@ const liveIsAdmin = () => LIVE.profile && LIVE.profile.role === 'admin';
 const liveIsStaff = () => LIVE.profile && LIVE.profile.role !== 'parent';
 function liveNav() {
   const unread = liveIsStaff() ? 0 : LIVE.anns.filter(a => !a.read).length;
-  const nav = [['ann', liveIsStaff() ? 'postNotice' : 'announcements', 'ann', unread], ['msg', 'messages', 'msg', LIVE.threads.filter(liveUnread).length], ['cal', 'calendar', 'cal']];
-  if (liveIsAdmin()) nav.push(['roster', 'students', 'roster'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
+  const msgs = ['msg', 'messages', 'msg', LIVE.threads.filter(liveUnread).length];
+  if (!liveIsStaff()) return [['ann', 'announcements', 'ann', unread], msgs, ['acad', 'academics', 'acad'], ['cal', 'calendar', 'cal']];
+  const nav = [['ann', 'postNotice', 'ann'], msgs, ['gb', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['cal', 'calendar', 'cal']];
+  if (liveIsAdmin()) nav.push(['roster', 'students', 'roster'], ['classes', 'classes', 'inbox'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
   return nav;
 }
 function liveMe() {
@@ -168,6 +170,10 @@ const LV = {
     return note + (LIVE.form ? liveFormBox() : `<div class="live-add"><button class="sbtn pri" onclick="liveNew()">${esc(t('live.add'))}</button></div>`) + calView(true);
   },
   msg: () => liveMsgView(),
+  acad: () => liveAcadView(),
+  gb: () => liveGradebookView(),
+  att: () => liveAttView(),
+  classes: () => liveClassesView(),
   roster: () => liveRosterView(),
   accts: () => liveAcctsView()
 };

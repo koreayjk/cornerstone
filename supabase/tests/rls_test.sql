@@ -260,6 +260,50 @@ do $$ begin
 end $$;
 reset role;
 
+-- ======================================================== live gradebook and attendance
+-- Mrs. Allen (Grade 4) adds an assignment for her class and takes attendance
+select set_config('request.jwt.claims', json_build_object('sub', '44444444-4444-4444-8444-444444444444')::text, true) as _ \gset
+set local role authenticated;
+insert into public.grades (student_id, class_id, term, label, score, kind) values ('a0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000002', 'Fall 2026', 'Spelling quiz', 88, 'daily');
+insert into public.attendance (student_id, date, status, recorded_by) values ('a0000000-0000-4000-8000-000000000002', '2026-12-07', 'absent', '44444444-4444-4444-8444-444444444444')
+  on conflict (student_id, date) do update set status = excluded.status, recorded_by = excluded.recorded_by;
+do $$ begin
+  assert tst.err($q$insert into public.grades (student_id, class_id, term, label, score) values ('a0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'Fall 2026', 'Sneaky', 100)$q$) = '42501', 'teacher: not in another teacher''s class';
+  assert tst.err($q$insert into public.grades (student_id, class_id, term, label, score) values ('a0000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000002', 'Fall 2026', 'Sneaky', 100)$q$) = '42501', 'teacher: only students enrolled in the class';
+  assert tst.err($q$insert into public.grades (student_id, class_id, term, label, score, kind) values ('a0000000-0000-4000-8000-000000000002', 'c0000000-0000-4000-8000-000000000002', 'Fall 2026', 'Bad kind', 90, 'bonus')$q$) = '23514', 'grade kind is major or daily';
+  assert tst.err($q$insert into public.attendance (student_id, date, status, recorded_by) values ('a0000000-0000-4000-8000-000000000003', '2026-12-07', 'absent', '44444444-4444-4444-8444-444444444444')$q$) = '42501', 'teacher: no attendance for students they do not teach';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select kind from public.grades where label = 'Spelling quiz') = 'daily', 'parent: reads the new grade and its kind';
+  assert (select status from public.attendance where date = '2026-12-07') = 'absent', 'parent: reads today''s attendance';
+  assert (select count(*) from public.classes) = 2, 'parent: sees their children''s classes';
+  assert tst.n($q$update public.grades set score = 100 where label = 'Spelling quiz'$q$) = 0 and (select score from public.grades where label = 'Spelling quiz') = 88, 'parent: cannot change grades';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '22222222-2222-4222-8222-222222222222')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.grades where label = 'Spelling quiz'), 'other parent: no grades of other children';
+  assert not exists (select 1 from public.attendance where date = '2026-12-07'), 'other parent: no attendance of other children';
+end $$;
+reset role;
+-- the office sets up a class and enrolls a student
+select set_config('request.jwt.claims', json_build_object('sub', '55555555-5555-4555-8555-555555555555')::text, true) as _ \gset
+set local role authenticated;
+insert into public.classes (id, name, division, teacher_id) values ('c0000000-0000-4000-8000-0000000000aa', 'Bible 10', 'upper', '44444444-4444-4444-8444-444444444444');
+insert into public.enrollments (student_id, class_id) values ('a0000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-0000000000aa');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '44444444-4444-4444-8444-444444444444')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert exists (select 1 from public.students where first_name = 'Daniel'), 'teacher: sees a student once enrolled in their class';
+  assert tst.err($q$insert into public.classes (name, division) values ('Teacher class', 'upper')$q$) = '42501', 'teacher: only the office creates classes';
+end $$;
+reset role;
+
 -- every public table has RLS on
 do $$ begin
   assert not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity), 'every public table has RLS enabled';

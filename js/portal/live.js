@@ -5,7 +5,7 @@
 //   * sign-in: email + password, a one-time email link, or "forgot password"
 //   * invitation / reset links land here (#access_token=…&type=invite|recovery) → choose a password
 //   * signed in as office staff (admin): add, edit and delete dates; the website shows them at once
-const LIVE = { sb: null, user: null, profile: null, form: null, busy: false, anns: [], students: [], accts: [], stuForm: null, threads: [], contacts: [], thread: null, rt: null };
+const LIVE = { sb: null, user: null, profile: null, form: null, busy: false, anns: [], students: [], accts: [], stuForm: null, threads: [], contacts: [], thread: null, rt: null, fin: { rows: [], setup: null } };
 const LIVE_KINDS = ['event', 'off', 'early', 'staff', 'sat', 'notice', 'last'];
 const LIVE_SESSION = (() => { try { return 'sb-' + new URL(CCA_SUPABASE.url).hostname.split('.')[0] + '-auth-token' } catch (e) { return '' } })();
 const LIVE_HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -101,6 +101,7 @@ async function liveEnter(user) {
   }
   LIVE.user = user; LIVE.profile = profile;
   await Promise.all([liveReload(), liveLoadAnns(), liveLoadMsgs(), liveLoadSchool(), profile.role !== 'teacher' ? liveLoadDocs() : null, profile.role === 'admin' ? liveLoadOffice() : null]);
+  if (profile.role !== 'teacher') await liveLoadTuition();   // needs the roster and parent links above
   liveListen();
   S.role = 'live'; S.view = 'ann'; S.calMonth = null;
   document.body.classList.add('is-live');
@@ -144,9 +145,9 @@ const liveIsStaff = () => LIVE.profile && LIVE.profile.role !== 'parent';
 function liveNav() {
   const unread = liveIsStaff() ? 0 : LIVE.anns.filter(a => !a.read).length;
   const msgs = ['msg', 'messages', 'msg', LIVE.threads.filter(liveUnread).length];
-  if (!liveIsStaff()) return [['ann', 'announcements', 'ann', unread], msgs, ['acad', 'academics', 'acad'], ['doc', 'documents', 'doc'], ['cal', 'calendar', 'cal']];
+  if (!liveIsStaff()) return [['ann', 'announcements', 'ann', unread], msgs, ['acad', 'academics', 'acad'], ['doc', 'documents', 'doc'], ['fin', 'tuition', 'money', liveFinLate()], ['cal', 'calendar', 'cal']];
   const nav = [['ann', 'postNotice', 'ann'], msgs, ['gb', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['cal', 'calendar', 'cal']];
-  if (liveIsAdmin()) nav.splice(2, 0, ['doc', 'requests', 'inbox', liveDocPending()]);
+  if (liveIsAdmin()) nav.splice(2, 0, ['doc', 'requests', 'inbox', liveDocPending()], ['fin', 'tuition', 'money', liveFinLate()]);
   if (liveIsAdmin()) nav.push(['roster', 'students', 'roster'], ['classes', 'classes', 'acad'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
   return nav;
 }
@@ -177,7 +178,9 @@ const LV = {
   att: () => liveAttView(),
   classes: () => liveClassesView(),
   roster: () => liveRosterView(),
-  accts: () => liveAcctsView()
+  accts: () => liveAcctsView(),
+  fin: () => liveIsAdmin() ? liveFinOfficeView() : liveFinParentView(),
+  settings: () => liveIsAdmin() ? settingsView() : ''
 };
 
 // ---------- office: add / edit / delete dates ----------

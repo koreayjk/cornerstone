@@ -21,10 +21,11 @@ const EXTRAS = ['ec', 'late', 'nsf', 'sat', 'det', 'other'];       // extra-char
 const SCHEDULES = ['m10', 'm12', 'sem', 'year'];
 const METHODS = ['draft', 'card', 'check', 'cash'];
 const cents = x => Math.round(x * 100) / 100;
-const band = g => g === 0 ? 'K' : g <= 5 ? '1-5' : '6-12';
+const band = g => g <= 0 ? 'K' : g <= 5 ? '1-5' : '6-12';
 const money = x => new Intl.NumberFormat(I18N.lang === 'zh' ? 'zh-CN' : I18N.lang, { style: 'currency', currency: 'USD' }).format(x);
 const monthTxt = d => new Intl.DateTimeFormat(I18N.lang === 'zh' ? 'zh-CN' : I18N.lang, { year: 'numeric', month: 'long' }).format(new Date(d.slice(0, 7) + '-15T12:00:00'));
-const finGrade = s => s.grade === 0 ? t('fin.k') : gradeTxt(s);
+const finGrade = s => s.grade === -1 ? t('live.stu.prek') : s.grade === 0 ? t('fin.k') : gradeTxt(s);
+const finSid = s => s.code || s.id;          // what the office sees and types: the student code in the live portal
 const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 // the 12 billing months of the school year: Aug 2026 … Jul 2027
 const MONTHS = Array.from({ length: 12 }, (_, i) => { const m = (7 + i) % 12 + 1, y = FIN_YEAR + (m < 8 ? 1 : 0); return { y, m, key: iso(y, m, 1).slice(0, 7) } });
@@ -181,7 +182,7 @@ function finRow(a) {
       : a.status === 'paidFull' ? `<b class="pos">${money(0)}</b><small>${esc(t('fin.paidFull'))}</small>`
         : `<b>${money(0)}</b><small>${a.next ? esc(t('fin.nextDue', { date: fmt.day(a.next.due), amount: money(a.next.amount - a.next.paid) })) : ''}</small>`;
   const planTxt = `${esc(t('fin.plan.' + s.plan))}${s.plan === 'III' ? ' × ' + (s.classes || 1) : ''} · ${esc(finGrade(s))}`;
-  return `<tr class="st-${a.status}"><td><b>${esc(s.name)}</b><small>${esc(t('fin.family', { name: s.family }))} · ${esc(s.id)}</small></td>
+  return `<tr class="st-${a.status}"><td><b>${esc(s.name)}</b><small>${esc(s.famLabel || t('fin.family', { name: s.family }))} · ${esc(finSid(s))}</small></td>
 <td>${planTxt}<small>${esc(t('fin.sch.' + s.schedule))}</small></td>
 <td><b>${money(inst ? inst.amount : 0)}</b><small>${esc(t('fin.sch.per.' + s.schedule))}</small></td>
 <td class="tags">${tags.join(' ') || '<small>—</small>'}</td>
@@ -204,7 +205,7 @@ ${finHistory(a.s.id)}</form></td></tr>`;
 function finHistory(id) {
   const ps = S.fin.payments.filter(p => p.student === id).sort((a, b) => b.date.localeCompare(a.date));
   if (!ps.length) return '';
-  return `<div class="hist"><b>${esc(t('fin.history'))}</b>${ps.map(p => `<span>${esc(fmt.day(p.date))} · ${money(p.amount)} · ${esc(t('fin.m.' + p.method))}${p.note ? ' · ' + esc(p.note) : ''}<button type="button" class="link" onclick="finDelPay(${p.id})" aria-label="${esc(t('fin.delete'))}">×</button></span>`).join('')}</div>`;
+  return `<div class="hist"><b>${esc(t('fin.history'))}</b>${ps.map(p => `<span>${esc(fmt.day(p.date))} · ${money(p.amount)} · ${esc(t('fin.m.' + p.method))}${p.note ? ' · ' + esc(p.note) : ''}<button type="button" class="link" onclick="finDelPay('${p.id}')" aria-label="${esc(t('fin.delete'))}">×</button></span>`).join('')}</div>`;
 }
 function finEditForm(s) {
   const pct = s.disc.find(d => d.kind === 'pct'), amt = s.disc.find(d => d.kind === 'amt');
@@ -229,13 +230,15 @@ function finPay(id) { S.fin.paying = S.fin.paying === id ? null : id; S.fin.edit
 function finEdit(id) { S.fin.editing = S.fin.editing === id ? null : id; S.fin.paying = S.fin.charging = null; render(); const i = document.querySelector('.fin-form select'); if (i) i.focus() }
 function finClose() { S.fin.editing = S.fin.paying = S.fin.charging = null; render() }
 function finSavePay(e, id) {
+  if (S.role === 'live') return liveFinSavePay(e, id);
   e.preventDefault(); const f = new FormData(e.target), amount = cents(parseFloat(f.get('amount')));
   if (!(amount > 0)) return;
   S.fin.payments.push({ id: Date.now(), student: id, date: f.get('date'), amount, method: f.get('method'), note: String(f.get('note') || '').trim() });
   S.fin.paying = null; toast(t('fin.saved')); render();
 }
-function finDelPay(pid) { S.fin.payments = S.fin.payments.filter(p => p.id !== pid); render() }
+function finDelPay(pid) { if (S.role === 'live') return liveFinDelPay(pid); S.fin.payments = S.fin.payments.filter(p => String(p.id) !== String(pid)); render() }
 function finSaveEdit(e, id) {
+  if (S.role === 'live') return liveFinSaveEdit(e, id);
   e.preventDefault(); const f = new FormData(e.target), s = S.fin.students.find(x => x.id === id);
   s.plan = f.get('plan'); s.classes = Math.max(1, parseInt(f.get('classes'), 10) || 1); s.schedule = f.get('schedule');
   if (s.plan === 'II' && s.grade > 5) s.plan = 'I';           // Plan II is K–5 only
@@ -255,14 +258,14 @@ function download(name, text) {
 }
 function finExport() {
   const head = ['student_id', 'name', 'family', 'grade', 'plan', 'classes', 'schedule', 'sibling_discount_pct', 'prepay_discount_pct', 'custom_pct', 'custom_amount_per_month', 'custom_note', 'installment', 'year_total', 'paid', 'balance_due', 'credit', 'status'];
-  const rows = S.fin.students.map(account).map(a => [a.s.id, a.s.name, a.s.family, a.s.grade, a.s.plan, a.s.classes || '', a.s.schedule, a.ch.sib, a.ch.pre, a.ch.custPct || '', a.ch.custAmt || '', (a.s.disc[0] || {}).note || '',
+  const rows = S.fin.students.map(account).map(a => [finSid(a.s), a.s.name, a.s.family, a.s.grade, a.s.plan, a.s.classes || '', a.s.schedule, a.ch.sib, a.ch.pre, a.ch.custPct || '', a.ch.custAmt || '', (a.s.disc[0] || {}).note || '',
     (a.ch.list.find(r => isInstall(r.label)) || {}).amount, a.total, a.paid, a.owed, a.ahead, a.status]);
-  const pays = [['payment_date', 'student_id', 'amount', 'method', 'note'], ...S.fin.payments.map(p => [p.date, p.student, p.amount, p.method, p.note])];
+  const pays = [['payment_date', 'student_id', 'amount', 'method', 'note'], ...S.fin.payments.map(p => [p.date, finSid(S.fin.students.find(s => s.id === p.student) || { id: p.student }), p.amount, p.method, p.note])];
   download(`tuition-${finToday()}.csv`, [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n\r\n' + pays.map(r => r.map(csvCell).join(',')).join('\r\n'));
   toast(t('fin.exported'));
 }
 function finTemplate() {
-  download('tuition-payments-template.csv', 'payment_date,student_id,amount,method,note\r\n' + `${finToday()},S101,873.65,draft,\r\n`);
+  download('tuition-payments-template.csv', 'payment_date,student_id,amount,method,note\r\n' + `${finToday()},${S.fin.students[0] ? finSid(S.fin.students[0]) : 'S101'},873.65,draft,\r\n`);
 }
 function parseCsv(text) {
   const rows = []; let row = [], cell = '', q = false;
@@ -274,24 +277,35 @@ function parseCsv(text) {
   if (cell || row.length) { row.push(cell); rows.push(row) }
   return rows.filter(r => r.some(x => x.trim()));
 }
-// imports payments: any CSV whose header has payment_date, student_id and amount (extra columns are ignored)
-function finImportText(text) {
+// reads payments from any CSV whose header has payment_date, student_id and amount (extra columns are ignored);
+// student_id is the student's code (live) or id (demo)
+function finParsePayments(text) {
   const rows = parseCsv(text.replace(/^﻿/, ''));
   const hi = rows.findIndex(r => r.map(x => x.trim().toLowerCase()).includes('payment_date'));
-  if (hi < 0) return { added: 0, skipped: rows.length };
+  if (hi < 0) return { items: [], skipped: rows.length };
   const h = rows[hi].map(x => x.trim().toLowerCase()), col = n => h.indexOf(n);
-  let added = 0, skipped = 0;
+  const items = []; let skipped = 0;
   rows.slice(hi + 1).forEach(r => {
     const date = (r[col('payment_date')] || '').trim(), id = (r[col('student_id')] || '').trim(), amount = cents(parseFloat(r[col('amount')]));
     const method = METHODS.includes((r[col('method')] || '').trim()) ? r[col('method')].trim() : 'check';
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !S.fin.students.some(s => s.id === id) || !(amount > 0)) { skipped++; return }
-    S.fin.payments.push({ id: Date.now() + added, student: id, date, amount, method, note: col('note') >= 0 ? (r[col('note')] || '').trim() : '' }); added++;
+    const s = S.fin.students.find(x => x.id === id || (x.code && x.code === id));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !s || !(amount > 0)) { skipped++; return }
+    items.push({ student: s.id, date, amount, method, note: col('note') >= 0 ? (r[col('note')] || '').trim() : '' });
   });
-  return { added, skipped };
+  return { items, skipped };
+}
+function finImportText(text) {
+  const { items, skipped } = finParsePayments(text);
+  items.forEach((p, i) => S.fin.payments.push({ id: Date.now() + i, ...p }));
+  return { added: items.length, skipped };
 }
 function finImport(input) {
   const file = input.files[0]; if (!file) return;
-  file.text().then(text => { const r = finImportText(text); input.value = ''; toast(t('fin.imported', { added: r.added, skipped: r.skipped })); render() });
+  file.text().then(async text => {
+    input.value = '';
+    const r = S.role === 'live' ? await liveFinImport(text) : finImportText(text);
+    if (r) { toast(t('fin.imported', { added: r.added, skipped: r.skipped })); render() }
+  });
 }
 
 A.fin = finView;

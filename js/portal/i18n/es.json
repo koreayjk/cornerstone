@@ -752,5 +752,19 @@
   "brand.office": "Portal de la oficina",
   "live.published": "Publicado. Las familias ya lo ven en el portal.",
   "live.confirmDeleteAnn": "¿Eliminar el aviso “{title}”? Las familias ya no lo verán.",
-  "live.deletedAnn": "Aviso eliminado."
+  "live.deletedAnn": "Aviso eliminado.",
+  "live.fin.unset": "Sin configurar para cobro ({n})",
+  "live.fin.unsetSub": "Elija una vez el plan y el calendario de pago de cada estudiante; los cargos y saldos se calculan solos.",
+  "live.fin.confirmDel": "¿Eliminar este registro? El saldo se volverá a calcular.",
+  "live.fin.deleted": "Eliminado",
+  "live.fin.none": "Aún no hay cuenta de colegiatura. La oficina la configura al inscribir.",
+  "live.fin.installment": "Cuota",
+  "live.fin.schedule": "Calendario de pagos",
+  "live.fin.noPay": "Aún no hay pagos registrados.",
+  "live.fin.owed": "Saldo pendiente",
+  "live.fin.owedSub": "Pendiente ahora por todos sus hijos",
+  "live.fin.upToDate": "Al corriente",
+  "live.fin.next": "Próximo pago",
+  "live.fin.creditSub": "Pagado por adelantado",
+  "live.fin.parentNote": "Los cargos mensuales se debitan el día {day}. Los pagos se aplican primero al cargo más antiguo. Preguntas: la oficina escolar, office@bvcca.com."
 }

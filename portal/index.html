@@ -43,6 +43,15 @@
 <div class="eyebrow" data-i18n="login.eyebrow">Family Portal · Demo</div>
 <h2 data-i18n="login.title">Welcome home.</h2>
 <p style="color:var(--muted);font-size:14px;line-height:1.7" data-i18n="login.lead">Preview the portal as a parent or a teacher. Switch roles anytime to see how messages and requests flow between them.</p>
+<details class="signin" id="signin"><summary data-i18n="live.open">Sign in with your school account</summary>
+<form novalidate onsubmit="liveSignIn(event)">
+<label for="siEmail" data-i18n="live.email">Email</label><input id="siEmail" type="email" autocomplete="username" required>
+<label for="siPass" data-i18n="live.password">Password</label><input id="siPass" type="password" autocomplete="current-password">
+<div class="si-row"><button class="sbtn pri" type="submit" data-i18n="live.signIn">Sign in</button><button class="sbtn" type="button" onclick="liveMagic()" data-i18n="live.magic">Email me a sign-in link</button></div>
+<button class="si-link" type="button" onclick="liveForgot()" data-i18n="live.forgot">Forgot your password?</button>
+<p class="hint si-msg" id="siMsg" role="status" aria-live="polite"></p>
+</form></details>
+<p class="si-or" data-i18n="live.orDemo">Or look around the demo:</p>
 <button class="role" onclick="enter('parent')"><div class="av">KF</div><div><b data-i18n="login.parent">Continue as Parent</b><small data-i18n="login.parentSub">The Kim Family · Grace, Grade 10</small></div></button>
 <button class="role" onclick="enter('teacher')"><div class="av" style="background:var(--navy);color:#fff">ST</div><div><b data-i18n="login.teacher">Continue as Teacher / Staff</b><small data-i18n="login.teacherSub">Mrs. Sarah Taylor · Upper School</small></div></button>
 <button class="role" onclick="enter('admin')"><div class="av" style="background:#3a3a40;color:#fff">FO</div><div><b data-i18n="login.admin">Continue as Front Office</b><small data-i18n="login.adminSub">Office staff · Admin</small></div></button>
@@ -88,5 +97,7 @@
 <script src="../js/portal/finance.js"></script>
 <script src="../js/portal/office.js"></script>
 <script src="../js/portal/admissions.js"></script>
+<script src="../js/supabase.js"></script>
+<script src="../js/portal/live.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Supabase pieces that run outside the database: the invite-user Edge Function's input
 // validation (the same file Deno runs) and the multilingual Auth email templates.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');

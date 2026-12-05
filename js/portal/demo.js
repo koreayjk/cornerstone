@@ -205,6 +205,7 @@ const myRequests = () => S.requests.filter(r => r.student === kid().key);
 
 // nav: [view, label key, icon, count]
 function navItems() {
+if (S.role === 'live') return liveNav();
 if (S.role === 'parent') {
 const ua = parentAnns().filter(a => !a.read).length, um = S.threads.filter(x => x.unreadP).length, rd = S.requests.filter(r => r.status === 2 && !r.dl).length;
 return [['home', 'home', 'home'], ['ann', 'announcements', 'ann', ua], ['msg', 'messages', 'msg', um], ['acad', 'academics', 'acad'], ['doc', 'documents', 'doc', rd], ['cal', 'calendar', 'cal']];
@@ -224,6 +225,7 @@ document.getElementById('mtab').innerHTML = items.map(([k, l, i, c]) => btn(k, l
 }
 const ME = { parent: ['KF', 'var(--gold)', '#111'], teacher: ['ST', 'var(--navy3)', '#fff'], admin: ['FO', '#3a3a40', '#fff'] };
 function renderMe() {
+if (S.role === 'live') return liveMe();
 const [ini, bg, fg] = ME[S.role], av = document.getElementById('meAv');
 av.textContent = ini; av.style.background = bg; av.style.color = fg;
 document.getElementById('meName').textContent = t('me.' + S.role + 'Name');
@@ -239,19 +241,20 @@ closeLogin(); document.getElementById('portal').classList.add('open'); document.
 render(); toast(t('toast.signed' + r[0].toUpperCase() + r.slice(1)))
 }
 // parent → teacher → admin → parent
-function switchRole() { enter(ROLES[(ROLES.indexOf(S.role) + 1) % ROLES.length]) }
+function switchRole() { if (S.role === 'live') return; enter(ROLES[(ROLES.indexOf(S.role) + 1) % ROLES.length]) }
 function pickChild(i) { S.child = i; const th = myThreads()[0]; if (th) S.thread = th.id; render() }
-function exitPortal() { location.href = '../' }
+function exitPortal() { if (S.role === 'live') liveSignOut(); else location.href = '../' }
 function render() {
 if (!S.role) return;
 renderMe(); renderNav();
 const titles = {
   parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', doc: 'documents', cal: 'calendar' },
   teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', cal: 'calendar' },
-  admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', cal: 'calendar' } }[S.role];
-if (!titles[S.view]) S.view = 'home';
+  admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', cal: 'calendar' },
+  live: { cal: 'calendar' } }[S.role];
+if (!titles[S.view]) S.view = S.role === 'live' ? 'cal' : 'home';
 document.getElementById('ptitle').textContent = t('title.' + titles[S.view]);
-const V = { parent: P, teacher: T, admin: A }[S.role];
+const V = { parent: P, teacher: T, admin: A, live: LV }[S.role];
 document.getElementById('pbody').innerHTML = V[S.view]();
 if (S.view === 'people') renderMail();
 }
@@ -298,9 +301,10 @@ const dates = e.time ? `${ymd(e.date)}T${e.time.replace(':', '')}00/${ymd(e.date
 const q = new URLSearchParams({ action: 'TEMPLATE', text: I18N.tr(e, 'title'), dates, details: I18N.tr(e, 's'), location: 'Cornerstone Christian Academy, 3200 Cavitt Avenue, Bryan, TX 77801', ctz: 'America/Chicago' });
 return 'https://calendar.google.com/calendar/render?' + q;
 }
-const evRow = (e, add) => {
-const title = I18N.tr(e, 'title');
-return `<p><span class="dd">${fmt.dayNum(e.date)}<small>${esc(fmt.mon(e.date))}</small></span><span${add ? ' style="flex:1;min-width:0"' : ''}><b style="font-weight:600">${esc(title)}</b><br><small style="color:var(--muted)">${esc(I18N.tr(e, 's'))}</small></span>${add ? `<span class="evx"><a class="sbtn" href="${esc(gcalUrl(e))}" target="_blank" rel="noopener" aria-label="${esc(t('cal.addGoogle', { title }))}">${esc(t('cal.google'))}</a><button class="sbtn" onclick="downloadIcs('${e.id}')" aria-label="${esc(t('cal.addIcs', { title }))}">.ics</button></span>` : ''}</p>`;
+// edit: the office's live calendar adds Edit / Delete (js/portal/live.js)
+const evRow = (e, add, edit) => {
+const title = I18N.tr(e, 'title'), sub = I18N.tr(e, 's');
+return `<p><span class="dd">${fmt.dayNum(e.date)}<small>${esc(fmt.mon(e.date))}</small></span><span${add ? ' style="flex:1;min-width:0"' : ''}><b style="font-weight:600">${esc(title)}</b>${e.priv ? ` <span class="tag">${esc(t('live.private'))}</span>` : ''}${sub ? `<br><small style="color:var(--muted)">${esc(sub)}</small>` : ''}</span>${add ? `<span class="evx">${edit ? `<button class="sbtn" onclick="liveEdit('${e.id}')" aria-label="${esc(t('live.editX', { title }))}">${esc(t('live.edit'))}</button><button class="sbtn" onclick="liveDelete('${e.id}')" aria-label="${esc(t('live.deleteX', { title }))}">${esc(t('live.delete'))}</button>` : `<a class="sbtn" href="${esc(gcalUrl(e))}" target="_blank" rel="noopener" aria-label="${esc(t('cal.addGoogle', { title }))}">${esc(t('cal.google'))}</a><button class="sbtn" onclick="downloadIcs('${e.id}')" aria-label="${esc(t('cal.addIcs', { title }))}">.ics</button>`}</span>` : ''}</p>`;
 };
 // month grid: dates from S.events, coloured by kind (off = no school, early = 1:00 PM release, sat = Saturday school)
 const CAL_MONTHS = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05'];
@@ -336,11 +340,11 @@ function calGrid() {
 <table><caption class="sr">${esc(title)}</caption><thead><tr>${wk.map(d => `<th scope="col"><abbr title="${esc(new Intl.DateTimeFormat(loc, { weekday: 'long' }).format(d))}">${esc(new Intl.DateTimeFormat(loc, { weekday: 'narrow' }).format(d))}</abbr></th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
 <ul class="pcal-key">${['off', 'early', 'sat', 'event'].map(k => `<li><i class="k-${k}" aria-hidden="true"></i>${esc(t('cal.k.' + k))}</li>`).join('')}</ul></div>`;
 }
-const calView = () => {
+const calView = edit => {
   const month = calMonth();
   const list = S.events.filter(e => e.date.slice(0, 7) === month || (e.until && e.date.slice(0, 7) < month && e.until.slice(0, 7) >= month)).sort((a, b) => (a.date < b.date ? -1 : 1));
   return `<div class="box"><div class="boxh"><div><h2>${esc(t('cal.title'))}</h2><div class="sub">${esc(t('cal.sub'))} · ${esc(t('cal.exportSub'))}</div></div><button class="sbtn pri" onclick="downloadIcs()">${esc(t('cal.icsAll'))}</button></div>
-<div class="pcal-wrap">${calGrid()}<div class="cal">${list.length ? list.map(e => evRow(e, true)).join('') : `<p class="pcal-none">${esc(t('cal.none'))}</p>`}</div></div></div>`;
+<div class="pcal-wrap">${calGrid()}<div class="cal">${list.length ? list.map(e => evRow(e, true, edit)).join('') : `<p class="pcal-none">${esc(t('cal.none'))}</p>`}</div></div></div>`;
 };
 
 // ---------- shared pieces ----------

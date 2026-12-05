@@ -400,3 +400,22 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .pcal-none{color:var(--muted);font-size:13.5px}
 @media (max-width:1000px){.pcal-wrap{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.pcal{padding:12px 8px}.pcal td{height:38px;font-size:13px}}
+/* live sign-in (Supabase) and the office's calendar editor (js/portal/live.js) */
+.login{overflow-y:auto;align-items:safe center}
+.signin{margin-top:18px;border:1px solid var(--line);border-radius:8px;padding:14px 18px;background:#fff}
+.signin summary{cursor:pointer;font-weight:600;font-size:14px}
+.signin label{margin-top:12px}
+.si-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.si-row .sbtn{white-space:normal}
+.si-link{margin-top:10px;font-size:12.5px;color:var(--muted);text-decoration:underline;background:none;border:0;padding:0;cursor:pointer}
+.si-msg{min-height:1em}.si-msg.bad{color:#B3261E}
+.si-or{margin-top:18px;font-size:12.5px;color:var(--muted)}
+.si-or+.role{margin-top:8px}
+.is-live .p-top .sw,.is-live .p-me button{display:none}
+.is-live .p-top .demo{color:#14532D;background:#DCF2E3}
+.live-note{font-size:13.5px;line-height:1.6;margin-bottom:18px}
+.live-note b{color:#14532D;margin-right:4px}
+.live-add{margin-bottom:18px}
+.live-form{margin-bottom:24px}
+.chk{display:flex;align-items:center;gap:10px;margin:18px 0 0;letter-spacing:0;text-transform:none;font-size:13.5px;color:var(--ink);font-weight:500;cursor:pointer}
+.chk input{width:18px;height:18px;padding:0;flex:none}

@@ -1,5 +1,5 @@
 // Family Portal demo: every role and view, both children, every language; key flows.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const fs = require('fs');
 const { LANGS, open, layoutIssues, axe } = require('./helpers');
 

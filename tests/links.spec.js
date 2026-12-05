@@ -1,5 +1,5 @@
 // Every internal link on the public site and the portal resolves, including #anchors.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { PAGES } = require('./helpers');
 
 test('internal links and anchors resolve', async ({ page, request, baseURL }, info) => {

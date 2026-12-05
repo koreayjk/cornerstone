@@ -1,6 +1,6 @@
 // Dictionary checks (no browser): every language has the same keys and the same HTML
 // tags as English, and every key the code asks for exists.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const fs = require('fs');
 const path = require('path');
 const { LANGS, ROOT } = require('./helpers');

@@ -35,6 +35,8 @@ do $$ begin
   assert (select count(*) from public.grades) = 2, 'kim sees only Grace''s grades';
   assert (select count(*) from public.attendance) = 2, 'kim sees her children''s attendance';
   assert (select count(*) from public.doc_requests) = 1, 'kim sees her request';
+  assert (select count(*) from public.events) = 3, 'kim sees the public calendar and members-only dates';
+  assert tst.err($q$insert into public.events (title, starts_on) values ('Day off', '2027-02-01')$q$) = '42501', 'parents cannot add dates';
   assert (select count(*) from public.profiles) = 4, 'kim sees herself + staff, not other parents';
   assert not exists (select 1 from public.profiles where full_name = 'The Park Family'), 'kim cannot see the Park family';
   assert (select count(*) from public.threads) = 1 and (select count(*) from public.messages) = 1, 'kim sees her thread';
@@ -123,6 +125,12 @@ do $$ begin
   assert tst.err($q$insert into storage.objects (bucket_id, name) values ('documents', 'a0000000-0000-4000-8000-000000000002/new.pdf')$q$) = 'ok', 'office uploads documents';
   assert tst.err($q$update public.profiles set role = 'teacher' where id = '22222222-2222-4222-8222-222222222222'$q$) = '42501', 'role changes go through the service role (Edge Function), not the browser';
   assert tst.err($q$insert into public.students (first_name, last_name, grade, division) values ('New', 'Student', 1, 'lower')$q$) = 'ok', 'office enrols students';
+  -- the office keeps the school calendar
+  assert (select count(*) from public.events) = 3, 'office sees every date, including members-only ones';
+  assert tst.err($q$insert into public.events (title, starts_on, ends_on, kind) values ('Winter storm closure', '2027-01-20', '2027-01-21', 'off')$q$) = 'ok', 'office adds a date';
+  assert tst.n($q$update public.events set note = 'Make-up day TBA' where title = 'Winter storm closure'$q$) = 1, 'office edits a date';
+  assert tst.err($q$insert into public.events (title, starts_on, ends_on) values ('Backwards', '2027-01-20', '2027-01-19')$q$) = '23514', 'a range cannot end before it starts';
+  assert tst.n($q$delete from public.events where title = 'Winter storm closure'$q$) = 1, 'office deletes a date';
 end $$;
 reset role;
 
@@ -140,6 +148,12 @@ set local role anon;
 do $$ begin
   assert tst.err('select * from public.students') = '42501', 'anonymous cannot read students';
   assert tst.err('select * from public.announcements') = '42501', 'anonymous cannot read notices';
+  -- the website reads the public school calendar without signing in
+  assert (select count(*) from public.events) = 2, 'anonymous reads the public calendar';
+  assert not exists (select 1 from public.events where not is_public), 'anonymous cannot see members-only dates';
+  assert tst.err($q$insert into public.events (title, starts_on) values ('Fake holiday', '2027-02-01')$q$) = '42501', 'anonymous cannot add dates';
+  assert tst.err($q$update public.events set title = 'Changed'$q$) = '42501', 'anonymous cannot change dates';
+  assert tst.err($q$delete from public.events$q$) = '42501', 'anonymous cannot delete dates';
 end $$;
 reset role;
 
@@ -158,7 +172,7 @@ set local role authenticated;
 do $$ begin
   assert (select count(*) from public.students) = 0, 'uninvited: no students';
   assert (select count(*) from public.announcements) = 0, 'uninvited: no notices, not even school-wide ones';
-  assert (select count(*) from public.events) = 0, 'uninvited: no calendar';
+  assert (select count(*) from public.events) = 2, 'uninvited: only the public calendar, like the website';
   assert (select count(*) from public.profiles) = 0, 'uninvited: no staff names or emails';
   assert tst.err($q$insert into public.doc_requests (student_id, requested_by, type) values ('a0000000-0000-4000-8000-000000000001', '77777777-7777-4777-8777-777777777777', 'transcript')$q$) = '42501', 'uninvited: cannot request documents';
 end $$;

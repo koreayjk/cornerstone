@@ -776,5 +776,7 @@
   "live.adm.trialDay": "Día de prueba",
   "live.adm.interview": "Fecha de entrevista",
   "live.adm.confirmEnroll": "¿Inscribir a {name}? Se agrega al registro de estudiantes.",
-  "live.adm.enrolled": "{name} inscrito. Siguiente: colegiatura e invitación al padre."
+  "live.adm.enrolled": "{name} inscrito. Siguiente: colegiatura e invitación al padre.",
+  "live.rec.phone": "Teléfono del tutor",
+  "live.rec.officeOnly": "Teléfono, recogida, notas de salud y la lista son solo para la oficina: maestros y padres nunca los ven."
 }

@@ -5,7 +5,7 @@
 //   * sign-in: email + password, a one-time email link, or "forgot password"
 //   * invitation / reset links land here (#access_token=…&type=invite|recovery) → choose a password
 //   * signed in as office staff (admin): add, edit and delete dates; the website shows them at once
-const LIVE = { sb: null, user: null, profile: null, form: null, busy: false, anns: [], students: [], accts: [], stuForm: null, threads: [], contacts: [], thread: null, rt: null, fin: { rows: [], setup: null } };
+const LIVE = { sb: null, user: null, profile: null, form: null, busy: false, anns: [], students: [], accts: [], stuForm: null, threads: [], contacts: [], thread: null, rt: null, fin: { rows: [], setup: null }, records: {} };
 const LIVE_KINDS = ['event', 'off', 'early', 'staff', 'sat', 'notice', 'last'];
 const LIVE_SESSION = (() => { try { return 'sb-' + new URL(CCA_SUPABASE.url).hostname.split('.')[0] + '-auth-token' } catch (e) { return '' } })();
 const LIVE_HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -290,29 +290,37 @@ const liveGrade = g => g === -1 ? t('live.stu.prek') : g === 0 ? t('off.g.K') : 
 const liveDivision = g => g <= 5 ? 'lower' : g <= 8 ? 'middle' : 'upper';
 const liveStuName = s => `${s.first_name} ${s.last_name}`;
 async function liveLoadOffice() {
-  const [st, ac] = await Promise.all([
+  const [st, ac, rc] = await Promise.all([
     LIVE.sb.from('students').select('id,first_name,last_name,grade,student_code,dob,entered_on,is_international').order('grade').order('last_name').order('first_name'),
-    LIVE.sb.rpc('account_list')
+    LIVE.sb.rpc('account_list'),
+    LIVE.sb.from('student_records').select('student_id,phone,pickup,health,checklist,withdrawn,withdrawn_on')
   ]);
   if (!st.error && st.data) LIVE.students = st.data;
   if (!ac.error && ac.data) LIVE.accts = ac.data;
+  // the office's own record per student (guardian phone, pick-up, health, checklist, withdrawn): office only by RLS
+  if (!rc.error && rc.data) LIVE.records = Object.fromEntries(rc.data.map(r => [r.student_id, r]));
 }
 function liveRosterView() {
   const parents = id => LIVE.accts.filter(a => (a.students || []).includes(id)).map(a => a.full_name);
-  const rows = LIVE.students.map(s => {
-    const ps = parents(s.id);
-    return `<div class="acct"><div class="acct-m"><b>${esc(liveStuName(s))}</b><small>${esc(liveGrade(s.grade))}${s.student_code ? ' · ' + esc(s.student_code) : ''}${s.is_international ? ' · ' + esc(t('live.stu.intl')) : ''} · ${esc(ps.length ? t('live.stu.parents', { names: ps.join(', ') }) : t('live.stu.noParent'))}</small></div>
+  const rec = s => LIVE.records[s.id] || {};
+  const rows = [...LIVE.students].sort((a, b) => !!rec(a).withdrawn - !!rec(b).withdrawn).map(s => {
+    const ps = parents(s.id), r = rec(s), done = (r.checklist || []).length;
+    const strip = `<span class="months live-check" title="${esc(t('off.th.checklist'))}">${LIVE_DOCS.map(d => `<i class="mc ${(r.checklist || []).includes(d) ? 'paid' : 'late'}" title="${esc(t('off.doc.' + d))}"></i>`).join('')}</span>`;
+    return `<div class="acct${r.withdrawn ? ' st-withdrawn' : ''}"><div class="acct-m"><b>${esc(liveStuName(s))}</b><small>${esc(liveGrade(s.grade))}${s.student_code ? ' · ' + esc(s.student_code) : ''}${s.is_international ? ' · ' + esc(t('live.stu.intl')) : ''}${r.withdrawn ? ' · ' + esc(t('off.withdrawn')) : ''} · ${esc(ps.length ? t('live.stu.parents', { names: ps.join(', ') }) : t('live.stu.noParent'))}</small>
+<small>${strip} ${esc(t('off.docsN', { n: done, total: LIVE_DOCS.length }))}${r.phone ? ' · ' + esc(r.phone) : ''}</small>${r.health ? `<span class="tag urgent">${esc(r.health)}</span>` : ''}</div>
 <div class="acct-a"><button class="sbtn" onclick="liveStuEdit('${s.id}')">${esc(t('off.edit'))}</button></div></div>`;
   }).join('');
   return (LIVE.stuForm ? liveStuFormBox() : `<div class="live-add"><button class="sbtn pri" onclick="liveStuNew()">${esc(t('off.add'))}</button></div>`)
     + `<div class="box"><h2>${esc(t('off.title'))}</h2><div class="sub">${esc(t('live.stu.sub', { n: LIVE.students.length }))}</div>${rows || `<div class="empty">${esc(t('live.stu.empty'))}</div>`}</div>`;
 }
-function liveStuNew() { LIVE.stuForm = { id: null, first_name: '', last_name: '', grade: 1, student_code: '', dob: '', entered_on: today(), is_international: false }; liveStuShow() }
-function liveStuEdit(id) { const s = LIVE.students.find(x => x.id === id); if (!s) return; LIVE.stuForm = { ...s, student_code: s.student_code || '', dob: s.dob || '', entered_on: s.entered_on || '' }; liveStuShow() }
+const LIVE_DOCS = ['app', 'rec', 'imm', 'scr', 'int', 'reg'];   // enrollment checklist (Admissions)
+const LIVE_REC0 = { phone: '', pickup: '', health: '', checklist: [], withdrawn: false, withdrawn_on: null };
+function liveStuNew() { LIVE.stuForm = { id: null, first_name: '', last_name: '', grade: 1, student_code: '', dob: '', entered_on: today(), is_international: false, rec: { ...LIVE_REC0 } }; liveStuShow() }
+function liveStuEdit(id) { const s = LIVE.students.find(x => x.id === id); if (!s) return; LIVE.stuForm = { ...s, student_code: s.student_code || '', dob: s.dob || '', entered_on: s.entered_on || '', rec: { ...LIVE_REC0, ...(LIVE.records[id] || {}) } }; liveStuShow() }
 function liveStuShow() { render(); const f = document.getElementById('lsFirst'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus() } }
 function liveStuCancel() { LIVE.stuForm = null; render() }
 function liveStuFormBox() {
-  const f = LIVE.stuForm;
+  const f = LIVE.stuForm, r = f.rec || LIVE_REC0;
   return `<form class="box live-form" novalidate onsubmit="liveStuSave(event)"><h2>${esc(f.id ? t('off.editTitle', { name: liveStuName(f) }) : t('off.addTitle'))}</h2><div class="sub">${esc(t('live.stu.formSub'))}</div>
 <div class="row2"><div><label for="lsFirst">${esc(t('live.stu.first'))}</label><input id="lsFirst" value="${esc(f.first_name)}" maxlength="80" autocomplete="off" required></div>
 <div><label for="lsLast">${esc(t('live.stu.last'))}</label><input id="lsLast" value="${esc(f.last_name)}" maxlength="80" autocomplete="off" required></div></div>
@@ -321,6 +329,12 @@ function liveStuFormBox() {
 <div class="row2"><div><label for="lsDob">${esc(t('off.f.dob'))}</label><input id="lsDob" type="date" value="${esc(f.dob)}"></div>
 <div><label for="lsEntered">${esc(t('live.stu.entered'))}</label><input id="lsEntered" type="date" value="${esc(f.entered_on)}"></div></div>
 <label class="chk"><input type="checkbox" id="lsIntl"${f.is_international ? ' checked' : ''}> ${esc(t('live.stu.intl'))}</label>
+<div class="row2"><div><label for="lsPhone">${esc(t('live.rec.phone'))}</label><input id="lsPhone" type="tel" maxlength="40" value="${esc(r.phone || '')}" autocomplete="off"></div>
+<div><label for="lsPickup">${esc(t('off.f.pickup'))}</label><input id="lsPickup" maxlength="500" value="${esc(r.pickup || '')}" placeholder="${esc(t('off.f.pickupPh'))}" autocomplete="off"></div></div>
+<label for="lsHealth">${esc(t('off.f.health'))}</label><input id="lsHealth" maxlength="1000" value="${esc(r.health || '')}" placeholder="${esc(t('off.f.healthPh'))}" autocomplete="off">
+<fieldset class="invkids"><legend>${esc(t('off.th.checklist'))}</legend>${LIVE_DOCS.map(d => `<label class="chk"><input type="checkbox" id="lsDoc_${d}"${(r.checklist || []).includes(d) ? ' checked' : ''}> <span>${esc(t('off.doc.' + d))}</span></label>`).join('')}</fieldset>
+${f.id ? `<label class="chk"><input type="checkbox" id="lsWithdrawn"${r.withdrawn ? ' checked' : ''}> ${esc(t('off.f.withdrawn'))}</label>` : ''}
+<p class="hint">${esc(t('live.rec.officeOnly'))}</p>
 <p class="hint si-msg" id="lsMsg" role="status" aria-live="polite"></p>
 <div class="si-row"><button class="sbtn pri" type="submit">${esc(t('live.save'))}</button><button class="sbtn" type="button" onclick="liveStuCancel()">${esc(t('live.cancel'))}</button></div></form>`;
 }
@@ -331,12 +345,17 @@ function liveStuSave(ev) {
   const row = { first_name: v('lsFirst'), last_name: v('lsLast'), grade, division: liveDivision(grade), student_code: v('lsCode') || null,
     dob: v('lsDob') || null, entered_on: v('lsEntered') || null, is_international: document.getElementById('lsIntl').checked };
   if (!row.first_name || !row.last_name) return msg('live.stu.needName');
-  const id = LIVE.stuForm.id;
+  const id = LIVE.stuForm.id, sid = id || crypto.randomUUID(), prev = LIVE.stuForm.rec || LIVE_REC0;
+  const wd = document.getElementById('lsWithdrawn'), withdrawn = !!(wd && wd.checked);
+  const rec = { student_id: sid, phone: v('lsPhone') || null, pickup: v('lsPickup') || null, health: v('lsHealth') || null,
+    checklist: LIVE_DOCS.filter(d => document.getElementById('lsDoc_' + d).checked), withdrawn, withdrawn_on: withdrawn ? (prev.withdrawn_on || today()) : null };
   liveRun(async () => {
-    const { error } = await (id ? LIVE.sb.from('students').update(row).eq('id', id) : LIVE.sb.from('students').insert(row));
+    const { error } = await (id ? LIVE.sb.from('students').update(row).eq('id', id) : LIVE.sb.from('students').insert({ id: sid, ...row }));
     if (error) return msg(error.code === '23505' ? 'live.stu.dupCode' : 'live.saveFailed');
+    const r2 = await LIVE.sb.from('student_records').upsert(rec, { onConflict: 'student_id' });
+    if (r2.error) return msg('live.saveFailed');
     LIVE.stuForm = null;
-    await liveLoadOffice(); render(); toast(t(id ? 'live.stu.saved' : 'live.stu.added', { name: row.first_name + ' ' + row.last_name }));
+    await liveLoadOffice(); if (LIVE.fin) await liveLoadTuition(); render(); toast(t(id ? 'live.stu.saved' : 'live.stu.added', { name: row.first_name + ' ' + row.last_name }));
   });
 }
 function liveAcctsView() {

@@ -398,6 +398,37 @@ do $$ begin
 end $$;
 reset role;
 
+-- ======================================================== student records (office only: health notes)
+select set_config('request.jwt.claims', json_build_object('sub', '55555555-5555-4555-8555-555555555555')::text, true) as _ \gset
+set local role authenticated;
+insert into public.student_records (student_id, phone, pickup, health, checklist) values
+  ('a0000000-0000-4000-8000-000000000002', '(000) 000-0000', 'Demo Parent', 'Demo allergy note', '{app,imm}');
+do $$ begin
+  assert (select health from public.student_records) = 'Demo allergy note', 'office: reads the record';
+  assert tst.err($q$update public.student_records set checklist = '{app,nope}'$q$) = '23514', 'checklist items are known codes';
+end $$;
+reset role;
+-- the child's own parent and the child's teacher still cannot read health notes
+select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.student_records), 'parent: no office records';
+  assert tst.err($q$insert into public.student_records (student_id) values ('a0000000-0000-4000-8000-000000000001')$q$) = '42501', 'parent: cannot write records';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '44444444-4444-4444-8444-444444444444')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.student_records), 'teacher: no health notes, even for their own student';
+  assert tst.n($q$update public.student_records set health = null$q$) = 0, 'teacher: cannot change records';
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  assert tst.err('select * from public.student_records') = '42501', 'anon: no records';
+end $$;
+reset role;
+
 -- every public table has RLS on
 do $$ begin
   assert not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity), 'every public table has RLS enabled';

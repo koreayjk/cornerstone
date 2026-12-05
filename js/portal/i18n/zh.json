@@ -771,5 +771,7 @@
   "live.adm.trialDay": "试读天数",
   "live.adm.interview": "面试日期",
   "live.adm.confirmEnroll": "为 {name} 办理入学？学生将加入名册。",
-  "live.adm.enrolled": "{name} 已入学。下一步：设置学费并邀请家长。"
+  "live.adm.enrolled": "{name} 已入学。下一步：设置学费并邀请家长。",
+  "live.rec.phone": "监护人电话",
+  "live.rec.officeOnly": "电话、接送人、健康备注和清单仅办公室可见，教师和家长看不到。"
 }

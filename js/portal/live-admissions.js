@@ -4,14 +4,20 @@
 // tuition and invites the parent (both prefilled from here). RLS: only the office reads these rows.
 const LIVE_ADM_STAGES = ['inquiry', 'trial', 'applied', 'interview', 'enrolled'];
 const LIVE_ADM_DOCS = ['app', 'rec', 'imm', 'scr', 'int', 'reg'];
-LIVE.adm = { list: [], tab: 'roster', adding: false, open: null };
+LIVE.adm = { list: [], apps: {}, tab: 'roster', adding: false, open: null };
 
 async function liveLoadAdmissions() {
-  const { data, error } = await LIVE.sb.from('admissions')
-    .select('id,first_name,last_name,grade,guardian,phone,email,lang,stage,stage_on,trial_day,interview_on,checklist,note,student_id,created_at')
-    .order('created_at');
-  if (!error && data) LIVE.adm.list = data;
+  const [adm, apps] = await Promise.all([
+    LIVE.sb.from('admissions')
+      .select('id,first_name,last_name,grade,guardian,phone,email,lang,stage,stage_on,trial_day,interview_on,checklist,note,student_id,application_id,app_index,created_at')
+      .order('created_at'),
+    LIVE.sb.from('applications').select('id,answers,lang,created_at')]);
+  if (!adm.error && adm.data) LIVE.adm.list = adm.data;
+  if (!apps.error && apps.data) LIVE.adm.apps = Object.fromEntries(apps.data.map(r => [r.id, r]));
 }
+// the online application behind a card (website form, forms/), and this student's part of it
+const liveAdmApp = a => a.application_id && LIVE.adm.apps[a.application_id];
+const liveAdmAppStu = a => { const app = liveAdmApp(a); return app ? ((app.answers.stu || [])[a.app_index || 0] || {}) : {} };
 const liveAdmOpen = () => LIVE.adm.list.filter(a => a.stage !== 'enrolled' && a.stage !== 'declined').length;
 const liveAdmName = a => `${a.first_name} ${a.last_name}`;
 const liveAdmDays = a => Math.max(0, Math.round((new Date(today() + 'T12:00:00') - new Date(a.stage_on + 'T12:00:00')) / 864e5));
@@ -46,12 +52,14 @@ function liveAdmCard(a) {
   const hasParent = a.student_id && LIVE.accts.some(x => (x.students || []).includes(a.student_id));
   const billed = a.student_id && LIVE.fin.rows.some(x => x.student_id === a.student_id);
   const contact = [a.phone ? `<a href="tel:${esc(a.phone.replace(/[^\d+]/g, ''))}">${esc(a.phone)}</a>` : '', a.email ? `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : ''].filter(Boolean).join(' · ');
+  const app = liveAdmApp(a);
+  const appBtn = app ? `<button class="sbtn" onclick="liveAdmShowApp('${a.id}')">${esc(t('live.app.view'))}</button>` : '';
   const acts = a.stage === 'enrolled'
-    ? `${billed ? '' : `<button class="sbtn" onclick="liveAdmTuition('${a.id}')">${esc(t('live.adm.tuition'))}</button>`}${hasParent ? `<span class="tag green">${esc(t('live.adm.hasParent'))}</span>` : `<button class="sbtn pri" onclick="liveAdmInvite('${a.id}')">${esc(t('live.adm.invite'))}</button>`}`
-    : `<button class="sbtn${a.stage === 'interview' ? ' pri' : ''}" onclick="liveAdmNext('${a.id}')">${esc(t(next))}</button><button class="sbtn" onclick="liveAdmDetails('${a.id}')" aria-expanded="${LIVE.adm.open === a.id}">${esc(t('live.adm.details'))}</button><button class="sbtn" onclick="liveAdmDecline('${a.id}')">${esc(t('adm.decline'))}</button>`;
+    ? `${appBtn}${billed ? '' : `<button class="sbtn" onclick="liveAdmTuition('${a.id}')">${esc(t('live.adm.tuition'))}</button>`}${hasParent ? `<span class="tag green">${esc(t('live.adm.hasParent'))}</span>` : `<button class="sbtn pri" onclick="liveAdmInvite('${a.id}')">${esc(t('live.adm.invite'))}</button>`}`
+    : `<button class="sbtn${a.stage === 'interview' ? ' pri' : ''}" onclick="liveAdmNext('${a.id}')">${esc(t(next))}</button>${appBtn}<button class="sbtn" onclick="liveAdmDetails('${a.id}')" aria-expanded="${LIVE.adm.open === a.id}">${esc(t('live.adm.details'))}</button><button class="sbtn" onclick="liveAdmDecline('${a.id}')">${esc(t('adm.decline'))}</button>`;
   return `<div class="adm-card"><b>${esc(liveAdmName(a))}</b><small>${esc(liveGrade(a.grade))} · ${esc(a.guardian)} · ${esc(a.lang.toUpperCase())}</small>
 ${contact ? `<small>${contact}</small>` : ''}
-${extra ? `<span class="tag gold">${esc(extra)}</span>` : ''}${a.note ? `<p>${esc(a.note)}</p>` : ''}
+${app ? `<span class="tag green">${esc(t('live.app.badge', { date: fmt.day(app.created_at.slice(0, 10)) }))}</span>` : ''}${extra ? `<span class="tag gold">${esc(extra)}</span>` : ''}${a.note ? `<p>${esc(a.note)}</p>` : ''}
 <small>${esc(t('adm.days', { n: liveAdmDays(a) }))}</small>
 <div class="btns">${acts}</div>${LIVE.adm.open === a.id ? liveAdmDetailForm(a) : ''}</div>`;
 }
@@ -117,11 +125,17 @@ function liveAdmNext(id) {
 // enrolling creates the student record and links it; tuition and the parent's invitation follow
 function liveAdmEnroll(a) {
   if (!confirm(t('live.adm.confirmEnroll', { name: liveAdmName(a) }))) return;
+  const st = liveAdmAppStu(a), dob = /^\d{4}-\d{2}-\d{2}$/.test(st.dob || '') ? st.dob : null;
   liveRun(async () => {
     const sid = crypto.randomUUID();
-    const st = await LIVE.sb.from('students').insert({ id: sid, first_name: a.first_name, last_name: a.last_name, grade: a.grade, division: liveDivision(a.grade), entered_on: today(), is_international: false });
-    if (st.error) return toast(t('live.error'));
-    const { error } = await LIVE.sb.from('admissions').update({ stage: 'enrolled', stage_on: today(), student_id: sid, checklist: [...new Set([...a.checklist, 'int'])] }).eq('id', a.id);
+    const ins = await LIVE.sb.from('students').insert({ id: sid, first_name: a.first_name, last_name: a.last_name, grade: a.grade, division: liveDivision(a.grade), dob, entered_on: today(), is_international: false });
+    if (ins.error) return toast(t('live.error'));
+    const checklist = [...new Set([...a.checklist, 'int'])];
+    const { error } = await LIVE.sb.from('admissions').update({ stage: 'enrolled', stage_on: today(), student_id: sid, checklist }).eq('id', a.id);
+    // the office's record starts from the admission: guardian phone, the checklist, and the
+    // application's "limitations / health" answer
+    const health = String(st.limits || '').trim().slice(0, 1000) || null;
+    await LIVE.sb.from('student_records').upsert({ student_id: sid, phone: a.phone || null, health, checklist: checklist.filter(c => LIVE_ADM_DOCS.includes(c)) }, { onConflict: 'student_id' });
     await liveLoadOffice();
     await liveAdmDone(error, 'live.adm.enrolled', { name: liveAdmName(a) });
   });
@@ -132,13 +146,50 @@ function liveAdmDecline(id) {
 }
 function liveAdmInvite(id) {
   const a = LIVE.adm.list.find(x => x.id === id); if (!a) return;
-  LIVE.invPrefill = { name: a.guardian, email: a.email || '', lang: a.lang, student: a.student_id };
+  const v = (liveAdmApp(a) || {}).answers || {};
+  const who = [['moName', 'moEmail'], ['faName', 'faEmail']].find(([n]) => (v[n] || '').trim() === a.guardian);
+  const email = (who && (v[who[1]] || '').trim()) || a.email || '';
+  LIVE.invPrefill = { name: a.guardian, email: email.toLowerCase(), lang: a.lang, student: a.student_id };
   S.inviteRole = 'parent'; go('accts');
 }
 async function liveAdmTuition(id) {
   const a = LIVE.adm.list.find(x => x.id === id); if (!a) return;
   await liveLoadTuition();
+  // the application's program and payment choice prefill the setup (the office can change them)
+  const app = liveAdmApp(a), st = liveAdmAppStu(a);
+  if (app) {
+    const v = app.answers, plan = { full: 'I', core: 'II', home: 'III' }[st.program];
+    const schedule = { altYear: 'year', altSem: 'sem' }[v.alt] || (v.months === 'm12' ? 'm12' : v.months === 'm10' ? 'm10' : null);
+    LIVE.fin.prefill = Object.assign(LIVE.fin.prefill || {}, { [a.student_id]: { ...(plan ? { plan } : {}), ...(schedule ? { schedule } : {}) } });
+  }
   LIVE.fin.setup = a.student_id; go('fin');
+}
+
+// the online application as the office reads it: in English, like the school's records and the PDF
+function liveAdmShowApp(id) {
+  const a = LIVE.adm.list.find(x => x.id === id), app = a && liveAdmApp(a); if (!app) return;
+  const v = app.answers, st = liveAdmAppStu(a);
+  const opt = { full: 'Traditional full day', core: 'Core curriculum, part day (K–5)', home: 'Homeschool enrichment', M: 'Male', F: 'Female', yes: 'Yes', no: 'No',
+    m10: '10 months', m12: '12 months', altNone: '—', altYear: 'Full year in advance', altSem: 'By semester', altOther: 'Other', draftYes: 'Yes (ACH form on paper)', draftNo: 'No' };
+  const val = x => x === true ? 'Yes' : x == null || x === '' ? '' : String(opt[x] || x);
+  const rows = list => list.map(([k, x]) => [k, val(x)]).filter(([, x]) => x)
+    .map(([k, x]) => `<tr><th>${esc(k)}</th><td>${esc(x)}</td></tr>`).join('');
+  const sec = (title, list) => { const r = rows(list); return r ? `<h3>${esc(title)}</h3><table class="doc-t app-t">${r}</table>` : '' };
+  const person = p => [['Name', v[p + 'Name']], ['Salutation', v[p + 'Salutation']], ['Cell', v[p + 'Cell']], ['Email', v[p + 'Email']], ['Occupation', v[p + 'Occupation']], ['Employer', v[p + 'Employer']], ['Church', v[p + 'Church']], ['Congregation', v[p + 'Congregation']]];
+  const others = (v.stu || []).filter((x, i) => i !== (a.app_index || 0)).map(x => `${x.first || ''} ${x.last || ''} (${x.grade || ''})`.trim()).join(', ');
+  const addr = [v.street, [v.city, v.state].filter(Boolean).join(', '), v.zip].filter(Boolean).join(' ');
+  document.getElementById('doc').innerHTML = `<div class="doc-actions"><button onclick="closeModal()">${esc(t('docm.close'))}</button><button class="pri" onclick="window.print()">${esc(t('docm.print'))}</button></div>
+<div lang="en"><div class="lh"><svg viewBox="0 0 44 52"><use href="#crest"/></svg><div><b>Brazos Valley Cornerstone Christian Academy</b><small>3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200</small></div></div>
+<h2>APPLICATION FOR ADMISSION</h2><p>Submitted online ${esc(new Date(app.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }))} · form language ${esc(app.lang.toUpperCase())}</p>
+${sec('Student', [['Name', [st.first, st.middle, st.last].filter(Boolean).join(' ')], ['Date of birth', st.dob], ['Sex', st.sex], ['Grade applying for', st.grade], ['Program', st.program], ['Limitations / health', st.limits], ['Previous school', [st.prevSchool, st.prevLoc].filter(Boolean).join(', ')], ['Religious reference', [st.relRef, st.relPhone].filter(Boolean).join(' · ')], ['School reference', [st.schRef, st.schPhone].filter(Boolean).join(' · ')], ['Also applying', others]])}
+${sec('Family', [['Address', addr], ['Home phone', v.homePhone], ['Cell', v.cell], ['Email', v.email], ['Church', v.church], ['Parents divorced', v.divorced]])}
+${sec('Father', person('fa'))}${sec('Mother', person('mo'))}
+${sec('Other children in the family', (v.kid || []).map((k, i) => [`Child ${i + 1}`, [k.kidName, k.kidGrade].filter(Boolean).join(' · ')]))}
+${sec('Agreements', [['Medical release (initials)', v.initMed], ['School policies (initials)', v.initPol], ['Delinquent fees (initials)', v.initLate], ['Referred by', v.referral], ['Signature', v.signature], ['Date', v.date]])}
+${sec('Tuition', [['Monthly bank draft', v.draft], ['Yearly total (estimate)', v.total], ['Months', v.months], ['Monthly payment', v.monthly], ['Other arrangement', v.alt]])}
+${sec('Extended care', v.ecWant ? [['Requested', true], ['Children', v.ecKids], ['Start', v.ecStart], ['Times', v.ecTimes]] : [])}
+<p class="doc-foot">Bank account numbers are never sent online; ask the family for the signed ACH form.</p></div>`;
+  openModal();
 }
 
 // ---------- attendance alerts (from teachers' daily attendance) ----------

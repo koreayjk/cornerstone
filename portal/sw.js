@@ -3,7 +3,7 @@
 // load), falling back to the cache when offline. The app shell is cached at install.
 // Cross-origin requests (CJK fonts, pdf-lib, Supabase) are not touched.
 // Bump VERSION when the list below changes.
-const VERSION = 'cca-portal-v11';
+const VERSION = 'cca-portal-v12';
 const SHELL = [
   './', './manifest.webmanifest',
   '../css/base.css', '../css/portal.css',

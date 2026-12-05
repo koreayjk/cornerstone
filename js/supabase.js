@@ -37,3 +37,15 @@ function loadPublicEvents() {
 }
 // a row's text in the current language (translations: {"ko": {"title", "note"}, ...})
 const eventText = (row, field, lang) => (row.translations && row.translations[lang] && row.translations[lang][field]) || row[field] || '';
+
+// Online application (forms/): saved for the office without signing in. Insert only (RLS), so
+// nothing comes back; the office sees it on the portal's admissions board. Resolves to true or false.
+function submitApplication(answers, lang) {
+  const { url, anonKey } = window.CCA_SUPABASE;
+  if (!url || !anonKey || typeof fetch !== 'function') return Promise.resolve(false);
+  return fetch(`${url}/rest/v1/applications`, {
+    method: 'POST',
+    headers: { apikey: anonKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ answers, lang })
+  }).then(r => r.ok).catch(() => false);
+}

@@ -3,8 +3,9 @@
 // validates it, and lays out the completed PDF (pdf-lib, loaded on first use).
 // Labels follow the UI language; the PDF is always in English, like the school's records,
 // so answers must be in English letters (pdf-lib's standard fonts are WinAnsi only).
-// Nothing is sent anywhere: answers stay in sessionStorage for this tab (bank numbers never),
-// and "Email to the office" shares the PDF (mobile) or downloads it and opens a pre-filled email.
+// Answers stay in sessionStorage for this tab (bank numbers never). "Email to the office" shares the
+// PDF (mobile) or downloads it and opens a pre-filled email; for the application it also saves the
+// answers (without bank numbers) to the school's database, where the office's admissions board shows them.
 const Forms = (() => {
   const OFFICE = 'office@bvcca.com';
   const PDFLIB_URL = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
@@ -412,6 +413,17 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
       .concat(form.summary(v), ['', 'Thank you.']).join('\n');
     return `mailto:${OFFICE}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
+  // the application goes straight to the office's admissions board (once per set of answers)
+  async function submitOnline(formId) {
+    if (formId !== 'application' || typeof submitApplication !== 'function') return false;
+    const form = FORMS[formId], out = JSON.parse(JSON.stringify(ST[formId]));
+    for (const s of form.sections) for (const f of s.fields) if (f.secret) delete out[f.id];
+    const key = store(formId) + '.sent', sig = JSON.stringify(out);
+    try { if (sessionStorage.getItem(key) === sig) return true } catch (e) {}
+    const ok = await submitApplication(out, I18N.lang);
+    if (ok) try { sessionStorage.setItem(key, sig) } catch (e) {}
+    return ok;
+  }
   async function finish(formId, send) {
     const bad = validate(formId);
     if (bad.length) { document.getElementById(bad[0]).focus(); return }
@@ -422,15 +434,17 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
     const root = document.getElementById('fm-' + formId);
     root.dataset.pdfName = name; // exposed for tests
     if (send) {
+      // saved in parallel: the share sheet must open while the click still counts as a user gesture
+      const sub = submitOnline(formId).then(got => { root.dataset.received = got ? 'yes' : 'no'; return got ? tt('fm.received') + ' ' : '' });
       const file = typeof File !== 'undefined' ? new File([bytes], name, { type: 'application/pdf' }) : null;
       root.dataset.mailto = mailto(formId);
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: FORMS[formId].pdfTitle, text: `For ${OFFICE}` }); done.hidden = false; done.textContent = tt('fm.shared'); return }
-        catch (e) { if (e.name === 'AbortError') return }
+        try { await navigator.share({ files: [file], title: FORMS[formId].pdfTitle, text: `For ${OFFICE}` }); done.hidden = false; done.textContent = (await sub) + tt('fm.shared'); return }
+        catch (e) { if (e.name === 'AbortError') { const pre = await sub; if (pre) { done.hidden = false; done.textContent = pre.trim() } return } }
       }
       download(bytes, name);
       location.href = root.dataset.mailto;
-      done.hidden = false; done.textContent = tt('fm.sendDone', { file: name });
+      done.hidden = false; done.textContent = (await sub) + tt('fm.sendDone', { file: name });
     } else {
       download(bytes, name);
       done.hidden = false; done.textContent = tt('fm.done', { file: name });

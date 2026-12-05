@@ -70,7 +70,7 @@ function liveFinOfficeView() {
   const unset = LIVE.students.filter(s => !LIVE.fin.rows.some(a => a.student_id === s.id) && !(LIVE.records[s.id] || {}).withdrawn);
   if (!unset.length) return finView();
   const sel = LIVE.fin.setup && unset.find(s => s.id === LIVE.fin.setup);
-  const draft = sel && { id: sel.id, name: liveStuName(sel), plan: 'I', classes: 1, schedule: 'm10', disc: [], noSibling: false };
+  const draft = sel && { id: sel.id, name: liveStuName(sel), plan: 'I', classes: 1, schedule: 'm10', disc: [], noSibling: false, ...((LIVE.fin.prefill || {})[sel.id]) };   // prefill: from the online application
   return `<div class="box live-fin-unset"><div class="boxh"><div><h2>${esc(t('live.fin.unset', { n: unset.length }))}</h2><div class="sub">${esc(t('live.fin.unsetSub'))}</div></div></div>
 ${unset.map(s => `<div class="acct"><div class="acct-m"><b>${esc(liveStuName(s))}</b><small>${esc(liveGrade(s.grade))}${s.student_code ? ' · ' + esc(s.student_code) : ''}</small></div><button class="sbtn${LIVE.fin.setup === s.id ? '' : ' pri'}" onclick="liveFinSetup('${s.id}')">${esc(t('fin.setup'))}</button></div>`).join('')}
 ${draft ? `<div class="tbl-wrap"><table class="fin-t"><tbody>${finEditForm(draft)}</tbody></table></div>` : ''}</div>` + finView();

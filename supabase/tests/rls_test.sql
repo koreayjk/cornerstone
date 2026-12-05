@@ -429,6 +429,51 @@ do $$ begin
 end $$;
 reset role;
 
+-- ======================================================== online applications (anyone submits; office reads)
+set local role anon;
+insert into public.applications (lang, answers) values ('ko', $j${
+  "stu": [{"first": "Test", "last": "Applicant", "grade": "3", "dob": "2018-03-04", "program": "full"},
+          {"first": "Demo", "last": "Sibling", "grade": "K", "dob": "2021-01-02", "program": "core"}],
+  "moName": "Demo Mother", "cell": "(000) 000-0001", "email": "Family@Example.com"}$j$);
+do $$ begin
+  assert tst.err('select * from public.applications') = '42501', 'anon: cannot read applications';
+  assert tst.err($q$insert into public.applications (answers) values ('{"stu": [{"first": "A", "last": "B", "grade": "2"}], "routing": "123456789"}')$q$) = '23514', 'bank numbers are refused';
+  assert tst.err($q$insert into public.applications (answers) values ('{"stu": []}')$q$) = '23514', 'an application names a student';
+  assert tst.err($q$insert into public.applications (answers) values ('{"stu": [{"first": "A", "last": "B", "grade": "13"}]}')$q$) = '23514', 'grade must be K-12';
+  assert tst.err($q$update public.admissions set stage = 'enrolled'$q$) = '42501', 'anon: cannot touch the board';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.applications), 'parent: cannot read applications';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '44444444-4444-4444-8444-444444444444')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.applications), 'teacher: cannot read applications';
+  assert tst.n('delete from public.applications') = 0, 'teacher: cannot delete applications';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '55555555-5555-4555-8555-555555555555')::text, true) as _ \gset
+set local role authenticated;
+do $$
+declare app uuid := (select id from public.applications);
+begin
+  assert (select count(*) from public.applications) = 1, 'office: reads the application';
+  assert (select count(*) from public.admissions where application_id = app) = 2, 'one card per student';
+  -- the open trial card with the same name moved to "applied" instead of a duplicate
+  assert (select count(*) from public.admissions where first_name = 'Test' and last_name = 'Applicant') = 1, 'matches the open card';
+  assert (select stage || ':' || app_index || ':' || array_to_string(checklist, ',') from public.admissions where first_name = 'Test')
+    in ('applied:0:app,rec', 'applied:0:rec,app'), 'matched card: applied, keeps its checklist';
+  assert (select guardian from public.admissions where first_name = 'Test') = 'Test Guardian', 'matched card keeps its guardian';
+  assert (select row(grade, guardian, phone, email, lang, stage, app_index)::text from public.admissions where first_name = 'Demo')
+    = '(0,"Demo Mother","(000) 000-0001",family@example.com,ko,applied,1)', 'new card from the application';
+  assert (select created_by from public.admissions where first_name = 'Demo') is null, 'submitted by the family, not staff';
+end $$;
+reset role;
+
 -- every public table has RLS on
 do $$ begin
   assert not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity), 'every public table has RLS enabled';

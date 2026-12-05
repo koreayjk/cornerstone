@@ -1,5 +1,5 @@
 // Online forms (forms/): validation, completed PDF download, email to the office.
-const { test, expect } = require('./fixtures');
+const { test, expect, SUPABASE } = require('./fixtures');
 const { open, layoutIssues, axe } = require('./helpers');
 
 const pdfOf = async dl => { const fs = require('fs'); const b = fs.readFileSync(await dl.path()); return b };
@@ -60,6 +60,23 @@ test('application: validates, estimates tuition, downloads a completed PDF', asy
   await page.waitForFunction(() => document.querySelector('#fm-application-stu1-first'));
   await expect(page.locator('#fm-application-stu1-first')).toHaveValue('Seoyeon');
   await expect(page.locator('#fm-application-routing')).toHaveValue('');
+  // "Email to the office" also files the application (without bank numbers) for the office's admissions board
+  let posted = null, posts = 0;
+  await page.route(SUPABASE + '/rest/v1/applications', r => { posts++; posted = r.request().postDataJSON(); r.fulfill({ status: 201, body: '' }) });
+  await page.fill('#fm-application-routing', '111000025');
+  await page.fill('#fm-application-account', '000123');
+  await Promise.all([page.waitForEvent('download'), f.locator('[data-act="send"]').click()]);
+  await expect(f).toHaveAttribute('data-received', 'yes');
+  await expect(page.locator('#fm-application-done')).toContainText('입학신청서가 접수되었습니다');
+  expect(posted.lang).toBe('ko');
+  expect(posted.answers.stu.map(x => `${x.first} ${x.grade} ${x.program}`)).toEqual(['Minjun 3 full', 'Seoyeon K core']);
+  expect(posted.answers.email).toBe('parent@example.com');
+  expect(posted.answers.routing).toBeUndefined();
+  expect(posted.answers.account).toBeUndefined();
+  // the same answers are not filed twice
+  await Promise.all([page.waitForEvent('download'), f.locator('[data-act="send"]').click()]);
+  await expect(page.locator('#fm-application-done')).toContainText('접수되었습니다');
+  expect(posts).toBe(1);
   expect(problems).toEqual([]);
 });
 

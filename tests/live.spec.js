@@ -633,6 +633,61 @@ test('the office runs admissions from inquiry to enrollment and invites the pare
   expect(problems).toEqual([]);
 });
 
+// an application submitted on the website arrives on the board and fills in the student's record
+test('an online application reaches the board and prefills enrollment, tuition and the invitation', async ({ page }, info) => {
+  const applications = [{ id: 'app-1', lang: 'ko', created_at: '2026-12-03T15:00:00Z', answers: {
+    stu: [{ first: 'Older', last: 'Applicant', grade: '7', dob: '2014-02-03', program: 'full' },
+      { first: 'Young', last: 'Applicant', middle: 'Demo', grade: 'K', dob: '2021-04-05', sex: 'F', program: 'core', limits: 'Demo peanut allergy' }],
+    street: '1 Example Lane', city: 'Bryan', state: 'TX', zip: '77801', cell: '(000) 555-0199', email: 'family@example.com',
+    moName: 'Dana Applicant', moEmail: 'dana@example.com', faName: 'Lee Applicant', months: 'm10', alt: 'altYear', draft: 'draftNo', signature: 'Dana Applicant' } }];
+  const card = { phone: '(000) 555-0199', email: 'family@example.com', lang: 'ko', stage: 'interview', stage_on: '2026-12-03', trial_day: null, interview_on: null, checklist: ['app'], note: null, student_id: null, created_at: '2026-12-03T15:00:00Z', guardian: 'Dana Applicant', application_id: 'app-1' };
+  const admissions = [{ ...card, id: 'ad-o', first_name: 'Older', last_name: 'Applicant', grade: 7, app_index: 0 },
+    { ...card, id: 'ad-y', first_name: 'Young', last_name: 'Applicant', grade: 0, app_index: 1 }];
+  const writes = await mockSupabase(page, { tables: { students: [], admissions, applications, tuition_accounts: [], payments: [], tuition_charges: [], billing_settings: [] } });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('roster'));
+  await page.getByRole('button', { name: /^Admissions/ }).click();
+  const young = page.locator('.adm-card', { hasText: 'Young Applicant' });
+  await expect(young).toContainText('Online application · Dec 3');
+
+  // the application in full, in English like the school's records
+  await young.getByRole('button', { name: 'Application' }).click();
+  const doc = page.locator('#doc');
+  await expect(doc).toContainText('APPLICATION FOR ADMISSION');
+  await expect(doc.locator('tr', { hasText: 'Date of birth' })).toContainText('2021-04-05');
+  await expect(doc.locator('tr', { hasText: 'Program' })).toContainText('Core curriculum, part day (K–5)');
+  await expect(doc.locator('tr', { hasText: 'Also applying' })).toContainText('Older Applicant (7)');
+  await expect(doc.locator('tr', { hasText: 'Address' })).toContainText('1 Example Lane Bryan, TX 77801');
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#doc'));
+  await page.evaluate(() => closeModal());
+
+  // enrolling copies the date of birth, the phone and the health answer
+  page.once('dialog', d => d.accept());
+  await young.getByRole('button', { name: 'Enroll' }).click();
+  await expect.poll(() => writes.some(w => w.table === 'student_records' && w.m === 'POST')).toBe(true);
+  const stu = writes.find(w => w.table === 'students' && w.m === 'POST').body;
+  expect(stu).toMatchObject({ first_name: 'Young', last_name: 'Applicant', grade: 0, dob: '2021-04-05' });
+  expect(writes.find(w => w.table === 'student_records').body).toMatchObject({ student_id: stu.id, phone: '(000) 555-0199', health: 'Demo peanut allergy' });
+  expect(writes.find(w => w.table === 'student_records').body.checklist.sort()).toEqual(['app', 'int']);
+
+  // tuition setup starts from the application's program and payment choice
+  await page.locator('.adm-card', { hasText: 'Young Applicant' }).getByRole('button', { name: 'Set up tuition' }).click();
+  const setup = page.locator('.live-fin-unset .fin-form');
+  await expect(setup.locator('[name=plan]')).toHaveValue('II');
+  await expect(setup.locator('[name=schedule]')).toHaveValue('year');
+
+  // the invitation goes to the guardian's own email from the application
+  await page.evaluate(() => go('roster'));
+  await page.getByRole('button', { name: /^Admissions/ }).click();
+  await page.locator('.adm-card', { hasText: 'Young Applicant' }).getByRole('button', { name: 'Invite parent' }).click();
+  await expect(page.locator('#invName')).toHaveValue('Dana Applicant');
+  await expect(page.locator('#invEmail')).toHaveValue('dana@example.com');
+  await expect(page.locator('#invLang')).toHaveValue('ko');
+  problems.push(...await layoutIssues(page, '#portal'));
+  expect(problems).toEqual([]);
+});
+
 // the office's student record and attendance alerts (office only)
 test('the office keeps health notes and the checklist, withdraws a student and sees attendance alerts', async ({ page }, info) => {
   const students = [{ ...KID, student_code: 'DEMO-1' }, { ...KID, id: 's-2', first_name: 'Little', grade: 4, student_code: 'DEMO-2' }];

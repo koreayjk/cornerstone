@@ -100,7 +100,7 @@ async function liveEnter(user) {
     return liveMsg(t('live.noProfile'), true);
   }
   LIVE.user = user; LIVE.profile = profile;
-  await Promise.all([liveReload(), liveLoadAnns(), liveLoadMsgs(), liveLoadSchool(), profile.role === 'admin' ? liveLoadOffice() : null]);
+  await Promise.all([liveReload(), liveLoadAnns(), liveLoadMsgs(), liveLoadSchool(), profile.role !== 'teacher' ? liveLoadDocs() : null, profile.role === 'admin' ? liveLoadOffice() : null]);
   liveListen();
   S.role = 'live'; S.view = 'ann'; S.calMonth = null;
   document.body.classList.add('is-live');
@@ -144,9 +144,10 @@ const liveIsStaff = () => LIVE.profile && LIVE.profile.role !== 'parent';
 function liveNav() {
   const unread = liveIsStaff() ? 0 : LIVE.anns.filter(a => !a.read).length;
   const msgs = ['msg', 'messages', 'msg', LIVE.threads.filter(liveUnread).length];
-  if (!liveIsStaff()) return [['ann', 'announcements', 'ann', unread], msgs, ['acad', 'academics', 'acad'], ['cal', 'calendar', 'cal']];
+  if (!liveIsStaff()) return [['ann', 'announcements', 'ann', unread], msgs, ['acad', 'academics', 'acad'], ['doc', 'documents', 'doc'], ['cal', 'calendar', 'cal']];
   const nav = [['ann', 'postNotice', 'ann'], msgs, ['gb', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['cal', 'calendar', 'cal']];
-  if (liveIsAdmin()) nav.push(['roster', 'students', 'roster'], ['classes', 'classes', 'inbox'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
+  if (liveIsAdmin()) nav.splice(2, 0, ['doc', 'requests', 'inbox', liveDocPending()]);
+  if (liveIsAdmin()) nav.push(['roster', 'students', 'roster'], ['classes', 'classes', 'acad'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
   return nav;
 }
 function liveMe() {
@@ -171,6 +172,7 @@ const LV = {
   },
   msg: () => liveMsgView(),
   acad: () => liveAcadView(),
+  doc: () => liveIsAdmin() ? liveDocsOfficeView() : liveDocsParentView(),
   gb: () => liveGradebookView(),
   att: () => liveAttView(),
   classes: () => liveClassesView(),

@@ -363,6 +363,41 @@ do $$ begin
 end $$;
 reset role;
 
+-- ======================================================== admissions (office only)
+select set_config('request.jwt.claims', json_build_object('sub', '55555555-5555-4555-8555-555555555555')::text, true) as _ \gset
+set local role authenticated;
+insert into public.admissions (id, first_name, last_name, grade, guardian, email, lang) values
+  ('ad000000-0000-4000-8000-000000000001', 'Test', 'Applicant', 2, 'Test Guardian', 'guardian@example.com', 'es');
+update public.admissions set stage = 'trial', trial_day = 1, stage_on = '2026-12-01' where id = 'ad000000-0000-4000-8000-000000000001';
+update public.admissions set checklist = '{app,rec}' where id = 'ad000000-0000-4000-8000-000000000001';
+do $$ begin
+  assert (select stage from public.admissions) = 'trial', 'office: moves an inquiry along';
+  assert (select created_by from public.admissions) = '55555555-5555-4555-8555-555555555555', 'admission records who added it';
+  assert tst.err($q$update public.admissions set stage = 'maybe'$q$) = '23514', 'stage is one of the pipeline steps';
+  assert tst.err($q$update public.admissions set trial_day = 4$q$) = '23514', 'the free trial has three days';
+  assert tst.err($q$update public.admissions set checklist = '{app,pizza}'$q$) = '23514', 'checklist items are known codes';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.admissions), 'parent: no admissions';
+  assert tst.err($q$insert into public.admissions (first_name, last_name, grade, guardian) values ('X', 'Y', 1, 'Z')$q$) = '42501', 'parent: cannot add an inquiry';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '44444444-4444-4444-8444-444444444444')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.admissions), 'teacher: no admissions';
+  assert tst.n($q$update public.admissions set stage = 'declined'$q$) = 0, 'teacher: cannot change admissions';
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  assert tst.err('select * from public.admissions') = '42501', 'anon: no admissions';
+end $$;
+reset role;
+
 -- every public table has RLS on
 do $$ begin
   assert not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity), 'every public table has RLS enabled';

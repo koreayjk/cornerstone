@@ -766,5 +766,15 @@
   "live.fin.upToDate": "Al corriente",
   "live.fin.next": "Próximo pago",
   "live.fin.creditSub": "Pagado por adelantado",
-  "live.fin.parentNote": "Los cargos mensuales se debitan el día {day}. Los pagos se aplican primero al cargo más antiguo. Preguntas: la oficina escolar, office@bvcca.com."
+  "live.fin.parentNote": "Los cargos mensuales se debitan el día {day}. Los pagos se aplican primero al cargo más antiguo. Preguntas: la oficina escolar, office@bvcca.com.",
+  "live.adm.note": "Al inscribir se crea el registro del estudiante. Luego configure la colegiatura e invite al padre desde la tarjeta. Solo la oficina ve este tablero.",
+  "live.adm.declinedN": "{n} sin continuar.",
+  "live.adm.details": "Detalles",
+  "live.adm.tuition": "Configurar colegiatura",
+  "live.adm.invite": "Invitar al padre",
+  "live.adm.hasParent": "Cuenta de padre",
+  "live.adm.trialDay": "Día de prueba",
+  "live.adm.interview": "Fecha de entrevista",
+  "live.adm.confirmEnroll": "¿Inscribir a {name}? Se agrega al registro de estudiantes.",
+  "live.adm.enrolled": "{name} inscrito. Siguiente: colegiatura e invitación al padre."
 }

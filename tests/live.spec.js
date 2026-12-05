@@ -579,3 +579,56 @@ test('a parent sees each child’s balance and payments', async ({ page }, info)
   await expect(page.locator('#doc')).not.toContainText('Demo statement');
   expect(problems).toEqual([]);
 });
+
+// admissions (office only)
+test('the office runs admissions from inquiry to enrollment and invites the parent', async ({ page }, info) => {
+  const adm = (o) => ({ phone: null, email: null, lang: 'en', stage: 'inquiry', stage_on: '2026-12-01', trial_day: null, interview_on: null, checklist: [], note: null, student_id: null, created_at: '2026-12-01T10:00:00Z', ...o });
+  const admissions = [adm({ id: 'ad-1', first_name: 'Early', last_name: 'Caller', grade: 0, guardian: 'Pat Caller' }),
+    adm({ id: 'ad-2', first_name: 'Ready', last_name: 'Kid', grade: 3, guardian: 'Min Kid', email: 'new.parent@example.com', lang: 'ko', stage: 'interview', interview_on: '2026-12-10', checklist: ['app', 'rec', 'imm', 'scr'] })];
+  const writes = await mockSupabase(page, { tables: { students: [KID], admissions } });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('roster'));
+  await page.getByRole('button', { name: /^Admissions/ }).click();
+  const col = st => page.locator('.adm-col', { has: page.locator('h3', { hasText: st }) });
+  await expect(col('Inquiry')).toContainText('Early Caller');
+  await expect(col('Interview')).toContainText('Interview Dec 10');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+
+  // a new inquiry
+  await page.getByRole('button', { name: 'Add inquiry' }).click();
+  const form = page.locator('.off-new form');
+  await form.locator('[name=first]').fill('Phone');
+  await form.locator('[name=last]').fill('Inquiry');
+  await form.locator('[name=guardian]').fill('Sam Inquiry');
+  await form.locator('[name=lang]').selectOption('es');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => writes.some(w => w.table === 'admissions' && w.m === 'POST')).toBe(true);
+  expect(writes.find(w => w.table === 'admissions' && w.m === 'POST').body).toMatchObject({ first_name: 'Phone', last_name: 'Inquiry', grade: 1, guardian: 'Sam Inquiry', lang: 'es' });
+  await expect(col('Inquiry')).toContainText('Phone Inquiry');
+
+  // inquiry → free trial
+  await page.locator('.adm-card', { hasText: 'Early Caller' }).getByRole('button', { name: 'Start trial' }).click();
+  await expect(col('3-day trial')).toContainText('Trial day 1 of 3');
+  expect(writes.find(w => w.table === 'admissions' && w.m === 'PATCH' && w.id === 'ad-1').body).toMatchObject({ stage: 'trial', trial_day: 1 });
+
+  // interview → enrolled: the student record is created and linked
+  page.once('dialog', d => d.accept());
+  await page.locator('.adm-card', { hasText: 'Ready Kid' }).getByRole('button', { name: 'Enroll' }).click();
+  await expect(col('Enrolled')).toContainText('Ready Kid');
+  const stu = writes.find(w => w.table === 'students' && w.m === 'POST').body;
+  expect(stu).toMatchObject({ first_name: 'Ready', last_name: 'Kid', grade: 3, division: 'lower' });
+  const link = writes.filter(w => w.table === 'admissions' && w.id === 'ad-2').at(-1).body;
+  expect(link).toMatchObject({ stage: 'enrolled', student_id: stu.id });
+  expect(link.checklist).toContain('int');
+
+  // the parent's invitation is prefilled from the admission
+  await page.locator('.adm-card', { hasText: 'Ready Kid' }).getByRole('button', { name: 'Invite parent' }).click();
+  await expect(page.locator('#ptitle')).toHaveText('Accounts & invitations');
+  await expect(page.locator('#invName')).toHaveValue('Min Kid');
+  await expect(page.locator('#invEmail')).toHaveValue('new.parent@example.com');
+  await expect(page.locator('#invLang')).toHaveValue('ko');
+  await expect(page.locator(`#invKids input[value="${stu.id}"]`)).toBeChecked();
+  expect(problems).toEqual([]);
+});

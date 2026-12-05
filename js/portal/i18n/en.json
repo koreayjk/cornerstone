@@ -766,5 +766,15 @@
   "live.fin.upToDate": "Up to date",
   "live.fin.next": "Next payment",
   "live.fin.creditSub": "Paid ahead",
-  "live.fin.parentNote": "Monthly drafts are taken on day {day}. Payments are applied to the oldest charge first. Questions: the school office, office@bvcca.com."
+  "live.fin.parentNote": "Monthly drafts are taken on day {day}. Payments are applied to the oldest charge first. Questions: the school office, office@bvcca.com.",
+  "live.adm.note": "Enrolling creates the student record. Then set up tuition and invite the parent from the enrolled card. Only the office sees this board.",
+  "live.adm.declinedN": "{n} not continued.",
+  "live.adm.details": "Details",
+  "live.adm.tuition": "Set up tuition",
+  "live.adm.invite": "Invite parent",
+  "live.adm.hasParent": "Parent account",
+  "live.adm.trialDay": "Trial day",
+  "live.adm.interview": "Interview date",
+  "live.adm.confirmEnroll": "Enroll {name}? This adds the student to the roster.",
+  "live.adm.enrolled": "{name} enrolled. Next: tuition and the parent's invitation."
 }

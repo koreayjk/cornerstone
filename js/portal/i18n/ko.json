@@ -761,5 +761,15 @@
   "live.fin.upToDate": "납부 완료 상태",
   "live.fin.next": "다음 납부",
   "live.fin.creditSub": "선납액",
-  "live.fin.parentNote": "월 자동이체는 매월 {day}일에 출금됩니다. 납부금은 가장 오래된 청구부터 차감됩니다. 문의: 학교 사무실, office@bvcca.com"
+  "live.fin.parentNote": "월 자동이체는 매월 {day}일에 출금됩니다. 납부금은 가장 오래된 청구부터 차감됩니다. 문의: 학교 사무실, office@bvcca.com",
+  "live.adm.note": "입학 처리하면 학생 명부에 등록됩니다. 이어서 입학 카드에서 수업료 설정과 학부모 초대를 하세요. 이 보드는 사무실만 볼 수 있습니다.",
+  "live.adm.declinedN": "진행 중단 {n}건.",
+  "live.adm.details": "상세",
+  "live.adm.tuition": "수업료 설정",
+  "live.adm.invite": "학부모 초대",
+  "live.adm.hasParent": "학부모 계정 연결됨",
+  "live.adm.trialDay": "체험 일차",
+  "live.adm.interview": "면접 날짜",
+  "live.adm.confirmEnroll": "{name} 학생을 입학 처리할까요? 학생 명부에 추가됩니다.",
+  "live.adm.enrolled": "{name} 입학 완료. 다음: 수업료 설정과 학부모 초대."
 }

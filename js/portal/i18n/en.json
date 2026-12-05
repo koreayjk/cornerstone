@@ -598,7 +598,7 @@
   "live.badCreds": "That email and password don’t match. Try again, or use a sign-in link.",
   "live.linkSent": "If this address has an account, a sign-in link is on its way. Check your email.",
   "live.resetSent": "If this address has an account, a link to choose a new password is on its way.",
-  "live.linkExpired": "This link has expired or was already used. Ask for a new one below.",
+  "live.linkExpired": "This link has expired or was already used (each link works once). Enter your email above, then choose “Forgot your password?” to get a new link.",
   "live.error": "Something went wrong. Please try again.",
   "live.noProfile": "This account hasn’t been set up by the school office yet. Please contact the office.",
   "live.setTitle": "Choose your password",

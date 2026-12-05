@@ -129,7 +129,7 @@ async function liveBoot() {
     const { data } = await sb.auth.getSession();   // also reads the link's tokens from the URL
     const type = LIVE_HASH.get('type');
     if (fromLink) history.replaceState(null, '', location.pathname + location.search);
-    if (LIVE_HASH.has('error_description')) { document.getElementById('signin').open = true; return liveMsg(t('live.linkExpired'), true) }
+    if (LIVE_HASH.has('error_description')) { document.getElementById('signin').open = true; document.getElementById('siEmail').focus(); return liveMsg(t('live.linkExpired'), true) }
     if (!data.session) return;
     if (type === 'invite' || type === 'recovery') return liveSetPassword(type);
     await liveEnter(data.session.user);

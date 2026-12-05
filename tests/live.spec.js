@@ -140,3 +140,11 @@ test('a signed-in account the office never set up sees nothing', async ({ page }
   await expect(page.locator('#siMsg')).toContainText('hasn’t been set up');
   await expect(page.locator('#portal')).not.toHaveClass(/open/);
 });
+
+test('an expired link explains how to get a new one', async ({ page }) => {
+  await mockSupabase(page);
+  await open(page, 'portal/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired', 'en');
+  await expect(page.locator('#siMsg')).toContainText('Forgot your password?');
+  await expect(page.locator('#siEmail')).toBeFocused();
+  expect(page.url()).not.toContain('error');
+});

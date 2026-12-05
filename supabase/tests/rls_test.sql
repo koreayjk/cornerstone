@@ -429,17 +429,21 @@ do $$ begin
 end $$;
 reset role;
 
--- ======================================================== online applications (anyone submits; office reads)
-set local role anon;
+-- ======================================================== online applications (Edge Function submits; office reads)
+-- the submit-application function inserts with the service role (bypasses RLS, like this owner session)
 insert into public.applications (lang, answers) values ('ko', $j${
   "stu": [{"first": "Test", "last": "Applicant", "grade": "3", "dob": "2018-03-04", "program": "full"},
           {"first": "Demo", "last": "Sibling", "grade": "K", "dob": "2021-01-02", "program": "core"}],
   "moName": "Demo Mother", "cell": "(000) 000-0001", "email": "Family@Example.com"}$j$);
 do $$ begin
-  assert tst.err('select * from public.applications') = '42501', 'anon: cannot read applications';
   assert tst.err($q$insert into public.applications (answers) values ('{"stu": [{"first": "A", "last": "B", "grade": "2"}], "routing": "123456789"}')$q$) = '23514', 'bank numbers are refused';
   assert tst.err($q$insert into public.applications (answers) values ('{"stu": []}')$q$) = '23514', 'an application names a student';
   assert tst.err($q$insert into public.applications (answers) values ('{"stu": [{"first": "A", "last": "B", "grade": "13"}]}')$q$) = '23514', 'grade must be K-12';
+end $$;
+set local role anon;
+do $$ begin
+  assert tst.err('select * from public.applications') = '42501', 'anon: cannot read applications';
+  assert tst.err($q$insert into public.applications (answers) values ('{"stu": [{"first": "A", "last": "B", "grade": "2"}]}')$q$) = '42501', 'anon: no direct insert (captcha in the Edge Function)';
   assert tst.err($q$update public.admissions set stage = 'enrolled'$q$) = '42501', 'anon: cannot touch the board';
 end $$;
 reset role;
@@ -447,6 +451,7 @@ select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-
 set local role authenticated;
 do $$ begin
   assert not exists (select 1 from public.applications), 'parent: cannot read applications';
+  assert tst.err($q$insert into public.applications (answers) values ('{"stu": [{"first": "A", "last": "B", "grade": "2"}]}')$q$) = '42501', 'signed in: no direct insert either';
 end $$;
 reset role;
 select set_config('request.jwt.claims', json_build_object('sub', '44444444-4444-4444-8444-444444444444')::text, true) as _ \gset

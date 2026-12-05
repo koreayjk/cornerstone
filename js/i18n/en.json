@@ -643,6 +643,8 @@
   "fm.english": "Please answer in English letters: the school’s forms and records are kept in English.",
   "fm.private": "Your answers stay in this browser tab until you close it. “Email to the office” also sends an application to the school’s admissions office. Bank numbers are never saved or sent.",
   "fm.received": "The school’s office has received your application.",
+  "fm.captcha": "Complete the security check below the form to file the application online. You can still email the PDF.",
+  "fm.notFiled": "The application could not be filed online. Please send the PDF by email.",
   "fm.pdf": "Download completed PDF",
   "fm.send": "Email to the office",
   "fm.clear": "Clear form",

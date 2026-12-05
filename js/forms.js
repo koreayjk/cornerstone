@@ -6,6 +6,7 @@
 // Answers stay in sessionStorage for this tab (bank numbers never). "Email to the office" shares the
 // PDF (mobile) or downloads it and opens a pre-filled email; for the application it also saves the
 // answers (without bank numbers) to the school's database, where the office's admissions board shows them.
+// That filing needs the Cloudflare Turnstile check under the application (loaded with that tab only).
 const Forms = (() => {
   const OFFICE = 'office@bvcca.com';
   const PDFLIB_URL = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
@@ -413,16 +414,48 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
       .concat(form.summary(v), ['', 'Thank you.']).join('\n');
     return `mailto:${OFFICE}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
-  // the application goes straight to the office's admissions board (once per set of answers)
+  // ---- captcha (Cloudflare Turnstile) for filing the application online ------------------
+  // It sits outside the re-rendered form, so a check survives added students; the language follows the page.
+  const TS_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+  const TS_LANG = { en: 'en', ko: 'ko', zh: 'zh-cn', es: 'es' };
+  let tsLoading = null, tsWidget = null, tsToken = '', tsLang = null;
+  function loadTurnstile() {
+    if (!tsLoading) tsLoading = new Promise((res, rej) => {
+      if (window.turnstile) return res(window.turnstile);
+      const s = Object.assign(document.createElement('script'), { src: TS_URL, async: true });
+      s.onload = () => window.turnstile ? res(window.turnstile) : rej(new Error('turnstile'));
+      s.onerror = () => { tsLoading = null; rej(new Error('turnstile')) };
+      document.head.appendChild(s);
+    });
+    return tsLoading;
+  }
+  async function mountCaptcha() {
+    const el = document.getElementById('application-captcha'), key = (window.CCA_SUPABASE || {}).turnstileSiteKey;
+    const lang = TS_LANG[I18N.lang] || 'en';
+    if (!el || !key || (tsWidget != null && tsLang === lang)) return;
+    try {
+      const ts = await loadTurnstile();
+      if (tsWidget != null) { ts.remove(tsWidget); tsWidget = null }
+      tsToken = ''; tsLang = lang;
+      tsWidget = ts.render(el, { sitekey: key, language: lang, size: 'flexible', action: 'application',
+        callback: v => { tsToken = v }, 'expired-callback': () => { tsToken = '' }, 'error-callback': () => { tsToken = '' } });
+    } catch (e) { console.warn('captcha unavailable', e) }
+  }
+  // the application goes straight to the office's admissions board (once per set of answers):
+  // resolves to 'sent', 'captcha' (the check isn't done) or 'failed'
   async function submitOnline(formId) {
-    if (formId !== 'application' || typeof submitApplication !== 'function') return false;
+    if (formId !== 'application' || typeof submitApplication !== 'function') return 'failed';
     const form = FORMS[formId], out = JSON.parse(JSON.stringify(ST[formId]));
     for (const s of form.sections) for (const f of s.fields) if (f.secret) delete out[f.id];
     const key = store(formId) + '.sent', sig = JSON.stringify(out);
-    try { if (sessionStorage.getItem(key) === sig) return true } catch (e) {}
-    const ok = await submitApplication(out, I18N.lang);
+    try { if (sessionStorage.getItem(key) === sig) return 'sent' } catch (e) {}
+    const token = tsToken || (window.turnstile && tsWidget != null ? window.turnstile.getResponse(tsWidget) : '');
+    if (!token) return 'captcha';
+    const ok = await submitApplication(out, I18N.lang, token);
+    // a token works once: get a fresh one for any later change
+    tsToken = ''; if (window.turnstile && tsWidget != null) try { window.turnstile.reset(tsWidget) } catch (e) {}
     if (ok) try { sessionStorage.setItem(key, sig) } catch (e) {}
-    return ok;
+    return ok ? 'sent' : 'failed';
   }
   async function finish(formId, send) {
     const bad = validate(formId);
@@ -435,7 +468,10 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
     root.dataset.pdfName = name; // exposed for tests
     if (send) {
       // saved in parallel: the share sheet must open while the click still counts as a user gesture
-      const sub = submitOnline(formId).then(got => { root.dataset.received = got ? 'yes' : 'no'; return got ? tt('fm.received') + ' ' : '' });
+      const sub = formId !== 'application' ? Promise.resolve('') : submitOnline(formId).then(r => {
+        root.dataset.received = r === 'sent' ? 'yes' : 'no';
+        return tt(r === 'sent' ? 'fm.received' : r === 'captcha' ? 'fm.captcha' : 'fm.notFiled') + ' ';
+      });
       const file = typeof File !== 'undefined' ? new File([bytes], name, { type: 'application/pdf' }) : null;
       root.dataset.mailto = mailto(formId);
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -457,6 +493,7 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
     if (!FORMS[formId]) formId = 'application';
     if (ST[active] && document.getElementById('fm-' + active)) save(active);
     active = formId;
+    if (formId === 'application') mountCaptcha();
     document.querySelectorAll('.fm-panel').forEach(p => { p.hidden = p.id !== formId });
     document.querySelectorAll('.fm-tabs a').forEach(a => { const on = a.getAttribute('href') === '#' + formId; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current') });
     render(formId);

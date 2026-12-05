@@ -12,7 +12,7 @@ portal) and portal sign-in, with the office editing the calendar (`js/portal/liv
 Auth settings done in the dashboard (2026-12-05): public sign-up off; Site URL
 `https://koreayjk.github.io/cornerstone/portal/`.
 
-First admin (before the `invite-user` function is deployed): invite the person in
+First admin (the `invite-user` function needs an admin to call it): invite the person in
 **Authentication → Users → Invite user**, then run
 `update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' where email = '…';`
 The `on_auth_user_role_changed` trigger creates the profile. The invitation link opens the portal,
@@ -65,7 +65,8 @@ Also enforced in the database:
    - The portal calls `sb.functions.invoke('invite-user', { body: { email, full_name, role, lang, student_ids } })` while signed in as office staff.
    - The function sends the invitation, sets `app_metadata.role`, and links the parent to their students. The `on_auth_user_role_changed` trigger creates the profile.
    - The service-role key stays inside the function.
-5. Email templates: paste `templates/invite.html`, `magic_link.html` and `recovery.html` into **Authentication → Email templates**. Use the subjects from `config.toml`.
+5. Custom SMTP (**Authentication → SMTP Settings**, e.g. Resend or the school's mail provider): Supabase's built-in sender only delivers to the project team's own addresses and is rate-limited, so invitations to families need it.
+6. Email templates: paste `templates/invite.html`, `magic_link.html` and `recovery.html` into **Authentication → Email templates**. Use the subjects from `config.toml`.
 
 ## Running the tests
 

@@ -194,6 +194,28 @@ do $$ begin
   assert (select role from public.profiles where id = '88888888-8888-4888-8888-888888888888') = 'teacher', 'unknown roles are ignored';
 end $$;
 
+-- ======================================================== the office's account list
+update auth.users set last_sign_in_at = now() where id = '11111111-1111-4111-8111-111111111111';
+select set_config('request.jwt.claims', json_build_object('sub', '55555555-5555-4555-8555-555555555555')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.account_list()) = (select count(*) from public.profiles), 'office: every account is listed';
+  assert (select last_sign_in_at is not null from public.account_list() where email = 'kim.family@example.com'), 'office: sign-in time is shown';
+  assert (select cardinality(students) from public.account_list() where email = 'kim.family@example.com') = 2, 'office: a parent lists their children';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.account_list()) = 0, 'parent: the account list is empty';
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  assert tst.err('select * from public.account_list()') = '42501', 'anon: cannot call the account list';
+end $$;
+reset role;
+
 -- every public table has RLS on
 do $$ begin
   assert not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity), 'every public table has RLS enabled';

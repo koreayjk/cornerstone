@@ -19,10 +19,10 @@ function session() {
 }
 
 // Supabase stand-in: auth, a profile with the given role, and writable tables; records every write
-async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {} } = {}) {
+async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, accounts = [], inviteStatus = 200 } = {}) {
   const writes = [];
   const s = session();
-  const db = { events: rows, announcements: [], announcement_reads: [], ...tables };
+  const db = { events: rows, announcements: [], announcement_reads: [], students: [], ...tables };
   let n = 100;
   await page.route(SUPABASE + '/**', async route => {
     const req = route.request(), url = new URL(req.url()), m = req.method();
@@ -30,6 +30,14 @@ async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {} }
     if (url.pathname === '/auth/v1/user') return json(route, s.user);
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204 });
     if (url.pathname === '/rest/v1/profiles') return json(route, [{ full_name: role === 'parent' ? 'The Lee Family' : 'Office Tester', role, lang: 'en' }]);
+    if (url.pathname === '/rest/v1/rpc/account_list') return json(route, accounts);
+    if (url.pathname === '/functions/v1/invite-user') {
+      const body = req.postDataJSON();
+      writes.push({ table: 'invite', m, body });
+      if (inviteStatus !== 200) return json(route, { error: 'this email already has an account' }, inviteStatus);
+      accounts.push({ id: 'u' + (++n), role: body.role, full_name: body.full_name, email: body.email, lang: body.lang, invited_at: new Date().toISOString(), last_sign_in_at: null, students: body.student_ids });
+      return json(route, { user_id: 'u' + n });
+    }
     const table = (url.pathname.match(/^\/rest\/v1\/(\w+)$/) || [])[1];
     if (table && db[table]) {
       const rowsOf = db[table];
@@ -198,4 +206,59 @@ test('a parent sees new notices in their language and reading marks them read', 
   const read = writes.find(w => w.table === 'announcement_reads');
   expect(read.body.map(r => r.announcement_id).sort()).toEqual(['a1', 'a2']);
   await expect(page.locator('.p-top .sbtn.pri')).toHaveText('로그아웃');
+});
+
+test('office adds a student and invites the parent', async ({ page }, info) => {
+  const accounts = [{ id: 'u-office', role: 'admin', full_name: 'Office Tester', email: 'office@example.com', lang: 'en', invited_at: '2026-12-01T00:00:00Z', last_sign_in_at: '2026-12-05T00:00:00Z', students: [] }];
+  const writes = await mockSupabase(page, { accounts });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await expect(page.locator(info.project.name === 'desktop' ? '#pnav' : '#mtab')).toContainText('Students');
+  await page.evaluate(() => go('roster'));
+  await expect(page.locator('#ptitle')).toHaveText('Students');
+  await expect(page.locator('#pbody .empty')).toBeVisible();
+  await page.getByRole('button', { name: 'Add student' }).click();
+  await page.fill('#lsFirst', 'Demo');
+  await page.fill('#lsLast', 'Student');
+  await page.selectOption('#lsGrade', '7');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#pbody .acct')).toContainText('Demo Student');
+  expect(writes.find(w => w.table === 'students' && w.m === 'POST').body).toMatchObject({ first_name: 'Demo', last_name: 'Student', grade: 7, division: 'middle' });
+
+  await page.evaluate(() => go('accts'));
+  await expect(page.locator('#ptitle')).toHaveText('Accounts & invitations');
+  await page.fill('#invName', 'Demo Parent');
+  await page.fill('#invEmail', 'office@example.com');
+  await page.locator('#invKids input').check();
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.locator('#invErr')).toContainText('already has an account');   // caught before calling the server
+  expect(writes.some(w => w.table === 'invite')).toBe(false);
+  await page.fill('#invEmail', 'Demo.Parent@example.com');
+  await page.selectOption('#invLang', 'ko');
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.locator('#toast')).toContainText('demo.parent@example.com');
+  const sid = await page.evaluate(() => LIVE.students[0].id);
+  expect(writes.find(w => w.table === 'invite').body).toEqual({ email: 'demo.parent@example.com', full_name: 'Demo Parent', role: 'parent', lang: 'ko', student_ids: [sid] });
+  const row = page.locator('#pbody .acct', { hasText: 'Demo Parent' });
+  await expect(row).toContainText('Invited');
+  await expect(row).toContainText('Demo Student');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.evaluate(() => go('roster'));
+  await expect(page.locator('#pbody .acct')).toContainText('Parents: Demo Parent');
+  expect(problems).toEqual([]);
+});
+
+test('an invitation to an address that already has an account says so', async ({ page }) => {
+  await mockSupabase(page, { inviteStatus: 409 });
+  await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('accts'));
+  await page.fill('#invName', 'Demo Teacher');
+  await page.fill('#invEmail', 'teacher@example.com');
+  await page.selectOption('#invRole', 'teacher');
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.locator('#invErr')).toContainText('already has an account');
 });

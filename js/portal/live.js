@@ -5,7 +5,7 @@
 //   * sign-in: email + password, a one-time email link, or "forgot password"
 //   * invitation / reset links land here (#access_token=…&type=invite|recovery) → choose a password
 //   * signed in as office staff (admin): add, edit and delete dates; the website shows them at once
-const LIVE = { sb: null, user: null, profile: null, form: null, busy: false, anns: [] };
+const LIVE = { sb: null, user: null, profile: null, form: null, busy: false, anns: [], students: [], accts: [], stuForm: null };
 const LIVE_KINDS = ['event', 'off', 'early', 'staff', 'sat', 'notice', 'last'];
 const LIVE_SESSION = (() => { try { return 'sb-' + new URL(CCA_SUPABASE.url).hostname.split('.')[0] + '-auth-token' } catch (e) { return '' } })();
 const LIVE_HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -100,7 +100,7 @@ async function liveEnter(user) {
     return liveMsg(t('live.noProfile'), true);
   }
   LIVE.user = user; LIVE.profile = profile;
-  await Promise.all([liveReload(), liveLoadAnns()]);
+  await Promise.all([liveReload(), liveLoadAnns(), profile.role === 'admin' ? liveLoadOffice() : null]);
   S.role = 'live'; S.view = 'ann'; S.calMonth = null;
   document.body.classList.add('is-live');
   const badge = document.querySelector('.p-top .demo');
@@ -142,7 +142,9 @@ const liveIsAdmin = () => LIVE.profile && LIVE.profile.role === 'admin';
 const liveIsStaff = () => LIVE.profile && LIVE.profile.role !== 'parent';
 function liveNav() {
   const unread = liveIsStaff() ? 0 : LIVE.anns.filter(a => !a.read).length;
-  return [['ann', liveIsStaff() ? 'postNotice' : 'announcements', 'ann', unread], ['cal', 'calendar', 'cal']];
+  const nav = [['ann', liveIsStaff() ? 'postNotice' : 'announcements', 'ann', unread], ['cal', 'calendar', 'cal']];
+  if (liveIsAdmin()) nav.push(['roster', 'students', 'roster'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
+  return nav;
 }
 function liveMe() {
   const p = LIVE.profile, av = document.getElementById('meAv');
@@ -163,7 +165,9 @@ const LV = {
     const note = `<div class="box live-note"><b>${esc(t('live.badge'))}</b> ${esc(t(liveIsAdmin() ? 'live.noteAdmin' : 'live.note'))}</div>`;
     if (!liveIsAdmin()) return note + calView();
     return note + (LIVE.form ? liveFormBox() : `<div class="live-add"><button class="sbtn pri" onclick="liveNew()">${esc(t('live.add'))}</button></div>`) + calView(true);
-  }
+  },
+  roster: () => liveRosterView(),
+  accts: () => liveAcctsView()
 };
 
 // ---------- office: add / edit / delete dates ----------
@@ -262,4 +266,106 @@ async function liveMarkRead(list) {
   list.forEach(a => { a.read = true });
   renderNav();
   await LIVE.sb.from('announcement_reads').upsert(list.map(a => ({ announcement_id: a.id, user_id: LIVE.user.id })), { onConflict: 'announcement_id,user_id', ignoreDuplicates: true });
+}
+
+// ---------- office: student roster and portal accounts ----------
+// students: RLS lets only the office write; accounts come from account_list() (admin only),
+// and invitations go through the invite-user Edge Function (it holds the service-role key).
+const LIVE_GRADES = [-1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const liveGrade = g => g === -1 ? t('live.stu.prek') : g === 0 ? t('off.g.K') : t('grade.n', { n: g });
+const liveDivision = g => g <= 5 ? 'lower' : g <= 8 ? 'middle' : 'upper';
+const liveStuName = s => `${s.first_name} ${s.last_name}`;
+async function liveLoadOffice() {
+  const [st, ac] = await Promise.all([
+    LIVE.sb.from('students').select('id,first_name,last_name,grade,student_code,dob,entered_on,is_international').order('grade').order('last_name').order('first_name'),
+    LIVE.sb.rpc('account_list')
+  ]);
+  if (!st.error && st.data) LIVE.students = st.data;
+  if (!ac.error && ac.data) LIVE.accts = ac.data;
+}
+function liveRosterView() {
+  const parents = id => LIVE.accts.filter(a => (a.students || []).includes(id)).map(a => a.full_name);
+  const rows = LIVE.students.map(s => {
+    const ps = parents(s.id);
+    return `<div class="acct"><div class="acct-m"><b>${esc(liveStuName(s))}</b><small>${esc(liveGrade(s.grade))}${s.student_code ? ' · ' + esc(s.student_code) : ''}${s.is_international ? ' · ' + esc(t('live.stu.intl')) : ''} · ${esc(ps.length ? t('live.stu.parents', { names: ps.join(', ') }) : t('live.stu.noParent'))}</small></div>
+<div class="acct-a"><button class="sbtn" onclick="liveStuEdit('${s.id}')">${esc(t('off.edit'))}</button></div></div>`;
+  }).join('');
+  return (LIVE.stuForm ? liveStuFormBox() : `<div class="live-add"><button class="sbtn pri" onclick="liveStuNew()">${esc(t('off.add'))}</button></div>`)
+    + `<div class="box"><h2>${esc(t('off.title'))}</h2><div class="sub">${esc(t('live.stu.sub', { n: LIVE.students.length }))}</div>${rows || `<div class="empty">${esc(t('live.stu.empty'))}</div>`}</div>`;
+}
+function liveStuNew() { LIVE.stuForm = { id: null, first_name: '', last_name: '', grade: 1, student_code: '', dob: '', entered_on: today(), is_international: false }; liveStuShow() }
+function liveStuEdit(id) { const s = LIVE.students.find(x => x.id === id); if (!s) return; LIVE.stuForm = { ...s, student_code: s.student_code || '', dob: s.dob || '', entered_on: s.entered_on || '' }; liveStuShow() }
+function liveStuShow() { render(); const f = document.getElementById('lsFirst'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus() } }
+function liveStuCancel() { LIVE.stuForm = null; render() }
+function liveStuFormBox() {
+  const f = LIVE.stuForm;
+  return `<form class="box live-form" novalidate onsubmit="liveStuSave(event)"><h2>${esc(f.id ? t('off.editTitle', { name: liveStuName(f) }) : t('off.addTitle'))}</h2><div class="sub">${esc(t('live.stu.formSub'))}</div>
+<div class="row2"><div><label for="lsFirst">${esc(t('live.stu.first'))}</label><input id="lsFirst" value="${esc(f.first_name)}" maxlength="80" autocomplete="off" required></div>
+<div><label for="lsLast">${esc(t('live.stu.last'))}</label><input id="lsLast" value="${esc(f.last_name)}" maxlength="80" autocomplete="off" required></div></div>
+<div class="row2"><div><label for="lsGrade">${esc(t('off.f.grade'))}</label><select id="lsGrade">${LIVE_GRADES.map(g => `<option value="${g}"${g === f.grade ? ' selected' : ''}>${esc(liveGrade(g))}</option>`).join('')}</select></div>
+<div><label for="lsCode">${esc(t('live.stu.code'))}</label><input id="lsCode" value="${esc(f.student_code)}" maxlength="20" autocomplete="off"></div></div>
+<div class="row2"><div><label for="lsDob">${esc(t('off.f.dob'))}</label><input id="lsDob" type="date" value="${esc(f.dob)}"></div>
+<div><label for="lsEntered">${esc(t('live.stu.entered'))}</label><input id="lsEntered" type="date" value="${esc(f.entered_on)}"></div></div>
+<label class="chk"><input type="checkbox" id="lsIntl"${f.is_international ? ' checked' : ''}> ${esc(t('live.stu.intl'))}</label>
+<p class="hint si-msg" id="lsMsg" role="status" aria-live="polite"></p>
+<div class="si-row"><button class="sbtn pri" type="submit">${esc(t('live.save'))}</button><button class="sbtn" type="button" onclick="liveStuCancel()">${esc(t('live.cancel'))}</button></div></form>`;
+}
+function liveStuSave(ev) {
+  ev.preventDefault();
+  const v = id => document.getElementById(id).value.trim(), msg = k => { const m = document.getElementById('lsMsg'); m.textContent = t(k); m.classList.add('bad') };
+  const grade = Number(v('lsGrade'));
+  const row = { first_name: v('lsFirst'), last_name: v('lsLast'), grade, division: liveDivision(grade), student_code: v('lsCode') || null,
+    dob: v('lsDob') || null, entered_on: v('lsEntered') || null, is_international: document.getElementById('lsIntl').checked };
+  if (!row.first_name || !row.last_name) return msg('live.stu.needName');
+  const id = LIVE.stuForm.id;
+  liveRun(async () => {
+    const { error } = await (id ? LIVE.sb.from('students').update(row).eq('id', id) : LIVE.sb.from('students').insert(row));
+    if (error) return msg(error.code === '23505' ? 'live.stu.dupCode' : 'live.saveFailed');
+    LIVE.stuForm = null;
+    await liveLoadOffice(); render(); toast(t(id ? 'live.stu.saved' : 'live.stu.added', { name: row.first_name + ' ' + row.last_name }));
+  });
+}
+function liveAcctsView() {
+  const stu = id => { const s = LIVE.students.find(x => x.id === id); return s ? liveStuName(s) : '' };
+  const list = LIVE.accts.map(a => {
+    const on = !!a.last_sign_in_at;
+    return `<div class="acct"><div class="acct-m"><b>${esc(a.full_name)}</b><small>${esc(a.email)} · ${esc(t('role.' + a.role))}${(a.students || []).length ? ' · ' + esc(a.students.map(stu).filter(Boolean).join(', ')) : ''} · ${esc(on ? t('live.acct.lastIn', { date: fmt.day(a.last_sign_in_at) }) : t('acct.sentOn', { date: fmt.day(a.invited_at) }))}</small></div>
+<div class="acct-a"><span class="tag ${on ? 'green' : 'gold'}">${esc(t(on ? 'acct.status.active' : 'acct.status.invited'))}</span></div></div>`;
+  }).join('');
+  const kids = LIVE.students.length
+    ? LIVE.students.map(s => `<label class="chk"><input type="checkbox" value="${s.id}"><span>${esc(liveStuName(s))} · ${esc(liveGrade(s.grade))}</span></label>`).join('')
+    : `<p class="hint">${esc(t('live.acct.noStudents'))}</p>`;
+  const roleSel = S.inviteRole || 'parent';
+  return `<div class="grid2">
+<div class="box"><h2>${esc(t('acct.inviteTitle'))}</h2><div class="sub">${esc(t('live.acct.inviteSub'))}</div>
+<div class="inq-err" id="invErr" role="alert" hidden></div>
+<label for="invName">${esc(t('acct.name'))}</label><input id="invName" autocomplete="off">
+<label for="invEmail">${esc(t('acct.email'))}</label><input id="invEmail" type="email" autocomplete="off">
+<div class="row2"><div><label for="invRole">${esc(t('acct.role'))}</label><select id="invRole" onchange="S.inviteRole=this.value;document.getElementById('invKids').hidden=this.value!=='parent'">${['parent', 'teacher', 'admin'].map(r => `<option value="${r}"${r === roleSel ? ' selected' : ''}>${esc(t('role.' + r))}</option>`).join('')}</select></div>
+<div><label for="invLang">${esc(t('acct.lang'))}</label><select id="invLang">${LANG_OPTS()}</select></div></div>
+<fieldset class="invkids" id="invKids"${roleSel === 'parent' ? '' : ' hidden'}><legend>${esc(t('acct.students'))}</legend>${kids}</fieldset>
+<button class="sbtn pri" style="margin-top:18px;padding:13px 22px" onclick="liveInvite()">${esc(t('acct.send'))}</button></div>
+<div class="box"><h2>${esc(t('acct.listTitle'))}</h2><div class="sub">${esc(t('live.acct.listSub', { n: LIVE.accts.length }))}</div>${list}</div></div>`;
+}
+function liveInvite() {
+  const v = id => document.getElementById(id).value.trim();
+  const full_name = v('invName'), email = v('invEmail').toLowerCase(), role = v('invRole'), lang = v('invLang');
+  const student_ids = role === 'parent' ? [...document.querySelectorAll('#invKids input:checked')].map(i => i.value) : [];
+  const errs = [];
+  if (!full_name) errs.push(t('acct.e.name'));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.push(t('acct.e.email'));
+  else if (LIVE.accts.some(a => (a.email || '').toLowerCase() === email)) errs.push(t('acct.e.dup'));
+  if (role === 'parent' && !student_ids.length) errs.push(t('acct.e.students'));
+  const box = document.getElementById('invErr');
+  if (errs.length) { box.hidden = false; box.textContent = errs.join(' '); return }
+  liveRun(async () => {
+    const { error } = await LIVE.sb.functions.invoke('invite-user', { body: { email, full_name, role, lang, student_ids } });
+    if (error) {
+      const status = error.context && error.context.status;
+      box.hidden = false; box.textContent = t(status === 409 ? 'acct.e.dup' : 'live.acct.failed');
+      return;
+    }
+    S.inviteRole = null;
+    await liveLoadOffice(); render(); toast(t('live.acct.sent', { email }));
+  });
 }

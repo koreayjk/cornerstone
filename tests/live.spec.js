@@ -22,7 +22,7 @@ function session() {
 async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, accounts = [], inviteStatus = 200, contacts = [] } = {}) {
   const writes = [];
   const s = session();
-  const db = { events: rows, announcements: [], announcement_reads: [], students: [], threads: [], messages: [], ...tables };
+  const db = { events: rows, announcements: [], announcement_reads: [], students: [], threads: [], messages: [], doc_requests: [], ...tables };
   let n = 100;
   await page.route(SUPABASE + '/**', async route => {
     const req = route.request(), url = new URL(req.url()), m = req.method();
@@ -32,6 +32,14 @@ async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, 
     if (url.pathname === '/rest/v1/profiles') return json(route, [{ full_name: role === 'parent' ? 'The Lee Family' : 'Office Tester', role, lang: 'en' }]);
     if (url.pathname === '/rest/v1/rpc/account_list') return json(route, accounts);
     if (url.pathname === '/rest/v1/rpc/message_contacts') return json(route, contacts);
+    // storage: uploads and signed download links for the private documents bucket
+    if (url.pathname.startsWith('/storage/v1/object/sign/documents/') && m === 'GET') return route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'content-disposition': 'attachment; filename="doc.pdf"' }, body: '%PDF-1.4 stub' });
+    if (url.pathname.startsWith('/storage/v1/object/sign/documents/')) { writes.push({ table: 'sign', m, path: url.pathname.slice(34) }); return json(route, { signedURL: '/object/sign/documents/' + url.pathname.slice(34) + '?token=t' }) }
+    if (url.pathname.startsWith('/storage/v1/object/documents/')) {
+      if (m === 'GET') return route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'content-disposition': 'attachment; filename="doc.pdf"' }, body: '%PDF-1.4 stub' });
+      const buf = req.postDataBuffer(); writes.push({ table: 'upload', m, path: url.pathname.slice(29), size: buf ? buf.length : 0, pdf: !!buf && buf.includes('%PDF-') });
+      return json(route, { Key: 'documents/' + url.pathname.slice(29) });
+    }
     if (url.pathname === '/functions/v1/invite-user') {
       const body = req.postDataJSON();
       writes.push({ table: 'invite', m, body });
@@ -402,5 +410,69 @@ test('a parent sees grades, the weighted average and attendance', async ({ page 
   await expect(page.locator('.kpi').nth(1).locator('b')).toHaveText('1 · 1');
   problems.push(...await layoutIssues(page, '#portal'));
   if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  expect(problems).toEqual([]);
+});
+
+// document requests
+test('a parent requests a document and downloads it when ready', async ({ page }, info) => {
+  const doc_requests = [{ id: 'd-ready', student_id: 's-1', requested_by: 'u-office', type: 'enrollment', purpose: 'Visa', copies: 1, language: 'en', delivery: 'digital', note: null, status: 'ready', reject_reason: null, file_path: 's-1/d-ready.pdf', created_at: '2026-12-01T10:00:00Z' },
+    { id: 'd-no', student_id: 's-1', requested_by: 'u-office', type: 'i20', purpose: null, copies: 1, language: 'en', delivery: 'digital', note: null, status: 'rejected', reject_reason: 'Not an F-1 student', file_path: null, created_at: '2026-12-02T10:00:00Z' }];
+  const writes = await mockSupabase(page, { role: 'parent', tables: { students: [{ ...KID, student_code: 'DEMO-1' }], doc_requests } });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page, 'lee.family@example.com');
+  await page.evaluate(() => go('doc'));
+  await expect(page.locator('#ptitle')).toHaveText('Documents & Certificates');
+  await expect(page.locator('.req', { hasText: 'I-20' })).toContainText('Reason: Not an F-1 student');
+  await page.selectOption('#rqType', 'transcript');
+  await page.fill('#rqPurpose', 'College application');
+  await page.selectOption('#rqCopies', '2');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.getByRole('button', { name: 'Submit request' }).click();
+  await expect(page.locator('#toast')).toContainText('the office will review it');
+  expect(writes.find(w => w.table === 'doc_requests' && w.m === 'POST').body).toMatchObject({ student_id: 's-1', requested_by: 'u-office', type: 'transcript', purpose: 'College application', copies: 2, language: 'en', delivery: 'digital' });
+  await expect(page.locator('.req', { hasText: 'Official Transcript' }).locator('.tag')).toHaveText('Submitted');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.req', { hasText: 'Enrollment' }).getByRole('button', { name: 'Download' }).click()]);
+  expect(dl.url()).toContain('/storage/v1/object/sign/documents/s-1/d-ready.pdf');
+  expect(dl.url()).toContain('download=DEMO-1-enrollment.pdf');
+  expect(problems).toEqual([]);
+});
+
+test('the office issues a PDF from the record and rejects with a reason', async ({ page }, info) => {
+  const doc_requests = [
+    { id: 'd-1', student_id: 's-1', requested_by: 'u-parent', type: 'enrollment', purpose: 'Visa', copies: 1, language: 'en_ko', delivery: 'digital', note: 'Please hurry', status: 'submitted', reject_reason: null, file_path: null, created_at: '2026-12-03T10:00:00Z', requester: { full_name: 'The Lee Family' } },
+    { id: 'd-2', student_id: 's-1', requested_by: 'u-parent', type: 'i20', purpose: null, copies: 1, language: 'en', delivery: 'digital', note: null, status: 'submitted', reject_reason: null, file_path: null, created_at: '2026-12-04T10:00:00Z', requester: { full_name: 'The Lee Family' } }];
+  const writes = await mockSupabase(page, { tables: { students: [{ ...KID, student_code: 'DEMO-1', dob: '2011-03-14', entered_on: '2024-08-15' }], doc_requests } });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await expect(page.locator(info.project.name === 'desktop' ? '#pnav' : '#mtab')).toContainText('2');
+  await page.evaluate(() => go('doc'));
+  await expect(page.locator('#ptitle')).toHaveText('Document Requests');
+  const first = page.locator('.req', { hasText: 'Enrollment Verification' });
+  await expect(first).toContainText('requested by The Lee Family');
+  await expect(first).toContainText('English + Korean translation');
+  await expect(first).toContainText('Please hurry');
+  // the letter is built from the live record
+  const c = await page.evaluate(() => liveDocContent(LIVE.docs.find(r => r.id === 'd-1')));
+  expect(c.body.flat().map(x => x.t).join('')).toContain('Demo Student (Date of Birth: March 14, 2011; Student ID: DEMO-1) is currently enrolled as a student in Grade 10');
+  expect(c.signer).toBe('Office Tester');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  page.once('dialog', d => d.accept());
+  await first.getByRole('button', { name: 'Issue PDF' }).click();
+  await expect(page.locator('#toast')).toContainText('Issued');
+  const up = writes.find(w => w.table === 'upload');
+  expect(up.path).toBe('s-1/d-1.pdf');
+  expect(up.pdf).toBe(true);           // a real PDF (supabase-js sends it as multipart form data)
+  const patches = writes.filter(w => w.table === 'doc_requests' && w.m === 'PATCH').map(w => w.body);
+  expect(patches).toEqual([{ status: 'in_review' }, { status: 'ready', file_path: 's-1/d-1.pdf' }]);
+  // reject the other one with a reason
+  const second = page.locator('.req', { hasText: 'I-20' });
+  await second.getByRole('button', { name: 'Reject' }).click();
+  await page.fill('#rj-d-2', 'Not an F-1 student');
+  await second.getByRole('button', { name: 'Reject' }).click();
+  await expect(page.locator('#toast')).toContainText('rejected');
+  expect(writes.filter(w => w.table === 'doc_requests' && w.m === 'PATCH').at(-1).body).toEqual({ status: 'rejected', reject_reason: 'Not an F-1 student' });
+  await expect(page.locator('.box').first()).toContainText('No open requests');
   expect(problems).toEqual([]);
 });

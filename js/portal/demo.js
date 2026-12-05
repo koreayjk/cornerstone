@@ -257,7 +257,7 @@ const titles = {
   parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', doc: 'documents', cal: 'calendar' },
   teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', cal: 'calendar' },
   admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', cal: 'calendar' },
-  live: S.role === 'live' ? (liveIsStaff() ? { ann: 'postNotice', msg: 'messages', gb: 'gradebook', att: 'attendance', cal: 'calendar', ...(liveIsAdmin() ? { roster: 'students', classes: 'classes', accts: 'accounts' } : {}) } : { ann: 'announcements', msg: 'messages', acad: 'academics', cal: 'calendar' }) : {} }[S.role];
+  live: S.role === 'live' ? (liveIsStaff() ? { ann: 'postNotice', msg: 'messages', gb: 'gradebook', att: 'attendance', cal: 'calendar', ...(liveIsAdmin() ? { doc: 'requests', roster: 'students', classes: 'classes', accts: 'accounts' } : {}) } : { ann: 'announcements', msg: 'messages', acad: 'academics', doc: 'documents', cal: 'calendar' }) : {} }[S.role];
 if (!titles[S.view]) S.view = S.role === 'live' ? 'cal' : 'home';
 document.getElementById('ptitle').textContent = t('title.' + titles[S.view]);
 const V = { parent: P, teacher: T, admin: A, live: LV }[S.role];

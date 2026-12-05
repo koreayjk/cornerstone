@@ -648,5 +648,7 @@
   "live.saved": "已保存。此日期仅对已登录的家庭和教职员显示。",
   "live.savedPublic": "已保存。网站校历现已显示。",
   "live.confirmDelete": "要从校历中删除“{title}”吗？",
-  "live.deleted": "已从校历中删除。"
+  "live.deleted": "已从校历中删除。",
+  "brand.staff": "教职员门户",
+  "brand.office": "办公室门户"
 }

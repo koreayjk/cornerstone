@@ -648,5 +648,7 @@
   "live.saved": "저장했습니다. 이 일정은 로그인한 가정과 교직원에게만 보입니다.",
   "live.savedPublic": "저장했습니다. 홈페이지 학사일정에 바로 반영됩니다.",
   "live.confirmDelete": "학사일정에서 “{title}”을(를) 삭제할까요?",
-  "live.deleted": "학사일정에서 삭제했습니다."
+  "live.deleted": "학사일정에서 삭제했습니다.",
+  "brand.staff": "교직원 포털",
+  "brand.office": "행정 포털"
 }

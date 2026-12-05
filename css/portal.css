@@ -420,3 +420,5 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .chk{display:flex;align-items:center;gap:10px;margin:18px 0 0;letter-spacing:0;text-transform:none;font-size:13.5px;color:var(--ink);font-weight:500;cursor:pointer}
 .chk input{width:18px;height:18px;padding:0;flex:none}
 .ann .ann-del{margin-top:10px;padding:7px 12px}
+.live-start{margin-bottom:16px;padding:18px 20px}.live-start label{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}.live-start .si-row{margin-top:0;gap:10px}.live-start select{flex:1 1 240px;min-width:0}
+@media (min-width:641px){.live-start+.msgs{height:calc(100vh - 300px);min-height:420px}}

@@ -216,6 +216,50 @@ do $$ begin
 end $$;
 reset role;
 
+-- ======================================================== live messages: contacts and the other side's name
+select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.message_contacts()) = 4, 'parent: each child''s class teacher and the office';
+  assert (select string_agg(person_name, ',' order by person_name) from public.message_contacts() where student_name = 'Joshua Kim') = 'Front Office,Mrs. Allen', 'parent: Joshua -> his teacher and the office';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '44444444-4444-4444-8444-444444444444')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.message_contacts()) = 1 and (select person_name from public.message_contacts()) = 'The Kim Family', 'teacher: the parents of their own students only';
+  assert not exists (select 1 from public.profiles where full_name = 'The Park Family'), 'teacher: no other parents before a conversation';
+end $$;
+reset role;
+-- the Park family writes to Mrs. Allen, who does not teach Daniel
+select set_config('request.jwt.claims', json_build_object('sub', '22222222-2222-4222-8222-222222222222')::text, true) as _ \gset
+set local role authenticated;
+insert into public.threads (id, student_id, parent_id, teacher_id) values ('d0000000-0000-4000-8000-0000000000aa', 'a0000000-0000-4000-8000-000000000003', '22222222-2222-4222-8222-222222222222', '44444444-4444-4444-8444-444444444444');
+insert into public.messages (thread_id, sender_id, body) values ('d0000000-0000-4000-8000-0000000000aa', '22222222-2222-4222-8222-222222222222', 'Question about the field trip');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '44444444-4444-4444-8444-444444444444')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert exists (select 1 from public.profiles where full_name = 'The Park Family'), 'teacher: sees the parent who wrote to them';
+  assert (select first_name from public.students where id = 'a0000000-0000-4000-8000-000000000003') = 'Daniel', 'teacher: sees the student the conversation is about';
+  assert (select count(*) from public.students) = 2, 'teacher: still no other students';
+  assert (select count(*) from public.messages where thread_id = 'd0000000-0000-4000-8000-0000000000aa') = 1, 'teacher: reads the message';
+end $$;
+update public.messages set read_at = now() where thread_id = 'd0000000-0000-4000-8000-0000000000aa';
+insert into public.messages (thread_id, sender_id, body) values ('d0000000-0000-4000-8000-0000000000aa', '44444444-4444-4444-8444-444444444444', 'Happy to help');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '55555555-5555-4555-8555-555555555555')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.message_contacts()) = 3, 'office: every parent, per child';
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  assert tst.err('select * from public.message_contacts()') = '42501', 'anon: no contacts';
+end $$;
+reset role;
+
 -- every public table has RLS on
 do $$ begin
   assert not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity), 'every public table has RLS enabled';

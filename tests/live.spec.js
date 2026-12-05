@@ -19,10 +19,10 @@ function session() {
 }
 
 // Supabase stand-in: auth, a profile with the given role, and writable tables; records every write
-async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, accounts = [], inviteStatus = 200 } = {}) {
+async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, accounts = [], inviteStatus = 200, contacts = [] } = {}) {
   const writes = [];
   const s = session();
-  const db = { events: rows, announcements: [], announcement_reads: [], students: [], ...tables };
+  const db = { events: rows, announcements: [], announcement_reads: [], students: [], threads: [], messages: [], ...tables };
   let n = 100;
   await page.route(SUPABASE + '/**', async route => {
     const req = route.request(), url = new URL(req.url()), m = req.method();
@@ -31,6 +31,7 @@ async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, 
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204 });
     if (url.pathname === '/rest/v1/profiles') return json(route, [{ full_name: role === 'parent' ? 'The Lee Family' : 'Office Tester', role, lang: 'en' }]);
     if (url.pathname === '/rest/v1/rpc/account_list') return json(route, accounts);
+    if (url.pathname === '/rest/v1/rpc/message_contacts') return json(route, contacts);
     if (url.pathname === '/functions/v1/invite-user') {
       const body = req.postDataJSON();
       writes.push({ table: 'invite', m, body });
@@ -45,9 +46,11 @@ async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, 
       const body = req.postDataJSON ? req.postDataJSON() : null;
       const id = (url.searchParams.get('id') || '').replace(/^eq\./, '');
       writes.push({ table, m, id, body });
-      if (m === 'POST') for (const b of Array.isArray(body) ? body : [body]) rowsOf.push({ id: 'r' + (table === 'events' ? rowsOf.length + 1 : ++n), created_at: new Date().toISOString(), ...b });
-      if (m === 'PATCH') Object.assign(rowsOf.find(r => r.id === id), body);
-      if (m === 'DELETE') rowsOf.splice(rowsOf.findIndex(r => r.id === id), 1);
+      if (m === 'POST') for (const b of Array.isArray(body) ? body : [body]) rowsOf.push({ id: 'r' + (table === 'events' ? rowsOf.length + 1 : ++n), created_at: new Date().toISOString(), read_at: null, ...b });
+      // PostgREST filters on writes: col=eq.x / neq.x / is.null
+      const hit = r => [...url.searchParams].every(([k, v]) => k === 'select' || (v.startsWith('eq.') ? String(r[k]) === v.slice(3) : v.startsWith('neq.') ? String(r[k]) !== v.slice(4) : v === 'is.null' ? r[k] == null : true));
+      if (m === 'PATCH') rowsOf.filter(hit).forEach(r => Object.assign(r, body));
+      if (m === 'DELETE') rowsOf.splice(rowsOf.findIndex(hit), 1);
       return route.fulfill({ status: m === 'POST' ? 201 : 204 });
     }
     return json(route, []);
@@ -261,4 +264,56 @@ test('an invitation to an address that already has an account says so', async ({
   await page.selectOption('#invRole', 'teacher');
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.locator('#invErr')).toContainText('already has an account');
+});
+
+// conversations: a parent and a teacher about one student; the mock session's user id is u-office
+const STU = 's-1', TEACHER = 'u-teacher';
+test('a parent reads a teacher’s message, replies and starts a conversation with the office', async ({ page }, info) => {
+  const threads = [{ id: 't-1', student_id: STU, parent_id: 'u-office', teacher_id: TEACHER, created_at: '2026-12-01T10:00:00Z',
+    student: { first_name: 'Demo', last_name: 'Student' }, parent: { full_name: 'The Lee Family' }, teacher: { full_name: 'Mrs. Demo Teacher', role: 'teacher' } }];
+  const messages = [{ id: 'm-1', thread_id: 't-1', sender_id: TEACHER, body: 'Demo’s essay was excellent this week.', created_at: '2026-12-04T15:00:00Z', read_at: null }];
+  const contacts = [
+    { student_id: STU, student_name: 'Demo Student', person_id: 'u-front', person_name: 'Demo Office', person_role: 'admin' },
+    { student_id: STU, student_name: 'Demo Student', person_id: TEACHER, person_name: 'Mrs. Demo Teacher', person_role: 'teacher' }];
+  const writes = await mockSupabase(page, { role: 'parent', tables: { threads, messages }, contacts });
+  const problems = await open(page, 'portal/', 'ko');
+  await signIn(page, 'lee.family@example.com');
+  await expect(page.locator(info.project.name === 'desktop' ? '#pnav' : '#mtab')).toContainText('1');
+  await page.evaluate(() => go('msg'));
+  await expect(page.locator('#ptitle')).toHaveText('메시지');
+  await expect(page.locator('.conv-h')).toContainText('Mrs. Demo Teacher');
+  await expect(page.locator('.conv-h')).toContainText('Demo Student 관련');
+  await expect(page.locator('.conv-b')).toContainText('excellent this week');
+  // opening the thread marks the teacher's message read
+  await expect.poll(() => writes.some(w => w.table === 'messages' && w.m === 'PATCH')).toBe(true);
+  expect(messages[0].read_at).toBeTruthy();
+  await expect(page.locator('.th .dot')).toHaveCount(0);
+  // reply
+  await page.fill('#mIn', 'Thank you!');
+  await page.locator('.conv-f button').click();
+  await expect(page.locator('.bub.me')).toContainText('Thank you!');
+  expect(writes.find(w => w.table === 'messages' && w.m === 'POST').body).toMatchObject({ thread_id: 't-1', sender_id: 'u-office', body: 'Thank you!' });
+  // only contacts without a conversation are offered; start one with the office
+  await expect(page.locator('#lmTo option')).toHaveCount(1);
+  await expect(page.locator('#lmTo')).toContainText('Demo Office');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.locator('.live-start button').click();
+  await expect(page.locator('.conv-h')).toContainText('Demo Office');
+  const th = writes.find(w => w.table === 'threads' && w.m === 'POST').body;
+  expect(th).toMatchObject({ student_id: STU, parent_id: 'u-office', teacher_id: 'u-front' });
+  await expect(page.locator('.conv-h')).toContainText('Demo Office');
+  await expect(page.locator('.live-start')).toHaveCount(0);
+  await page.fill('#mIn', 'Is the bus running tomorrow?');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.bub.me')).toContainText('bus running');
+  expect(problems).toEqual([]);
+});
+
+test('a teacher without classes or conversations sees an explanation', async ({ page }) => {
+  await mockSupabase(page, { role: 'teacher' });
+  await open(page, 'portal/', 'en');
+  await signIn(page, 'teacher@example.com');
+  await page.evaluate(() => go('msg'));
+  await expect(page.locator('#pbody .empty')).toContainText('No conversations yet');
 });

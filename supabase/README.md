@@ -1,12 +1,16 @@
 # Supabase (Family Portal back end)
 
 Build-plan step 3. The schema, Row Level Security (RLS) policies and storage rules live in
-`migrations/` and are the source of truth. Nothing here is connected to the live demo yet;
-`portal/` still runs on in-memory demo data.
+`migrations/` and are the source of truth.
+
+**Live project:** `cornerstone` (ref `ypownocwwezwgulhlyny`, us-east-2), created 2026-12-05.
+All migrations in `migrations/` are applied (no seed data). `js/supabase.js` holds its URL and
+publishable key. `portal/` still runs on in-memory demo data until the UI is wired up.
 
 | File | What it is |
 |---|---|
 | `migrations/20261121000000_init.sql` | Tables, helper functions, triggers, grants, RLS policies, private `documents` bucket, realtime for messages |
+| `migrations/20261205020000_harden_functions.sql` | Security-advisor fixes: fixed search_path on trigger functions; trigger functions not callable via `/rpc` |
 | `migrations/20261121010000_profile_from_app_metadata.sql` | Creates the profile when the role is set after the invite, and keeps role changes in sync |
 | `functions/invite-user/` | Edge Function the office calls to invite someone: checks that the caller is an admin, validates the request (`validate.mjs`, unit-tested), sends the invitation, sets the role, links students |
 | `templates/*.html` | Auth emails (invitation, sign-in link, password reset), each in en/ko/zh/es, chosen by `user_metadata.lang` |

@@ -65,7 +65,20 @@ Also enforced in the database:
    - The portal calls `sb.functions.invoke('invite-user', { body: { email, full_name, role, lang, student_ids } })` while signed in as office staff.
    - The function sends the invitation, sets `app_metadata.role`, and links the parent to their students. The `on_auth_user_role_changed` trigger creates the profile.
    - The service-role key stays inside the function.
-5. Custom SMTP (**Authentication → SMTP Settings**, e.g. Resend or the school's mail provider): Supabase's built-in sender only delivers to the project team's own addresses and is rate-limited, so invitations to families need it.
+5. Custom SMTP. Supabase's built-in sender only delivers to the project team's own addresses and is rate-limited, so invitations to families need it. `bvcca.com` mail runs on **Google Workspace** (its MX records point to Google and its SPF record already includes `_spf.google.com`), so the school's own account can send without any DNS change:
+   1. Sign in to Google as the sending account (`office@bvcca.com`, or a dedicated `portal@bvcca.com`). Turn on **2-Step Verification**, then create an **App password** (myaccount.google.com → Security → App passwords). If that option is missing, the Workspace admin has disabled app passwords (Admin console → Security → Less secure apps / App passwords).
+   2. In Supabase: **Authentication → Emails → SMTP Settings** → Enable custom SMTP:
+      | Field | Value |
+      |---|---|
+      | Sender email | the account from step 1 (Google rewrites any other From address) |
+      | Sender name | `Cornerstone Christian Academy` |
+      | Host | `smtp.gmail.com` |
+      | Port | `465` |
+      | Username | the full address from step 1 |
+      | Password | the 16-character app password (enter it only in the dashboard; never in the repo or a chat) |
+   3. **Authentication → Rate Limits**: raise "emails sent per hour" (custom SMTP starts at 30) to what the office needs, e.g. 100 when inviting every family. Google Workspace allows about 2,000 messages a day per account.
+   4. Test: invite a staff member's own address from the portal's Accounts page, check that the email arrives (and not in spam), and open the link.
+   - Alternative: a transactional provider (Resend, Postmark, Amazon SES) gives better delivery reports but needs DNS records (SPF/DKIM) added to `bvcca.com` by whoever manages the domain.
 6. Email templates: paste `templates/invite.html`, `magic_link.html` and `recovery.html` into **Authentication → Email templates**. Use the subjects from `config.toml`.
 
 ## Running the tests

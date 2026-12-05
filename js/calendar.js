@@ -1,7 +1,9 @@
 // School calendar (student-life/#calendar): a month grid with every date from the
 // school's 2026-27 calendar (files/calendar-2026-27.pdf), the month's dates listed beside it,
 // a legend in the PDF's spirit, and an .ics download of the whole year.
-// Labels are i18n keys (sl.cal.*); dates and types live here only.
+// The dates live in Supabase (`events`, edited by the office in the portal) and load on
+// top of the built-in copy below, which is shown first and kept when Supabase can't be reached.
+// Built-in labels are i18n keys (sl.cal.*); database rows carry their own translations.
 (() => {
   const root = document.getElementById('cal');
   if (!root) return;
@@ -28,23 +30,28 @@
     ['2027-05-15', null, 'sat', 'satSchool'], ['2027-05-21', null, 'notice', 'report']
   ];
   const MONTHS = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05'];
+  // normalised entries: { s: first day, e: last day or null, type, label() }
+  let EV = D.map(([s, e, type, key, vars]) => ({ s, e, type, label: () => t('sl.cal.' + key, vars) }));
   const RANK = { off: 6, last: 5, early: 4, staff: 3, sat: 2, event: 1, notice: 0 }; // which type colours a day
   const LEGEND = ['off', 'early', 'staff', 'sat', 'event', 'notice'];
   const pad = n => String(n).padStart(2, '0');
   const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const parse = s => new Date(s + 'T00:00');
   const loc = () => I18N.LANGS[I18N.lang].locale;
-  const label = e => t('sl.cal.' + e[3], e[4]);
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
   // day -> entries (multi-day ranges cover weekdays only, like the printed calendar)
-  const byDay = {};
-  for (const e of D) {
-    for (let d = parse(e[0]), end = parse(e[1] || e[0]); d <= end; d.setDate(d.getDate() + 1)) {
-      if (e[1] && (d.getDay() === 0 || d.getDay() === 6)) continue;
-      (byDay[iso(d)] = byDay[iso(d)] || []).push(e);
+  let byDay = {};
+  function index() {
+    byDay = {};
+    for (const e of EV) {
+      for (let d = parse(e.s), end = parse(e.e || e.s); d <= end; d.setDate(d.getDate() + 1)) {
+        if (e.e && (d.getDay() === 0 || d.getDay() === 6)) continue;
+        (byDay[iso(d)] = byDay[iso(d)] || []).push(e);
+      }
     }
   }
+  index();
   const todayIso = iso(new Date());
   let month = MONTHS.includes(todayIso.slice(0, 7)) ? todayIso.slice(0, 7) : todayIso < MONTHS[0] ? MONTHS[0] : MONTHS[MONTHS.length - 1];
 
@@ -61,18 +68,18 @@
     for (let i = 0; i < first.getDay(); i++) cells.push('<td></td>');
     for (let d = 1; d <= days; d++) {
       const key = `${month}-${pad(d)}`, es = byDay[key] || [];
-      const top = es.slice().sort((a, b) => RANK[b[2]] - RANK[a[2]])[0];
-      const cls = [top ? 'c-' + top[2] : '', key === todayIso ? 'today' : '', es.some(e => e[2] === 'notice' || e[2] === 'event') && top && top[2] !== 'event' && top[2] !== 'notice' ? 'dot' : ''].filter(Boolean).join(' ');
+      const top = es.slice().sort((a, b) => RANK[b.type] - RANK[a.type])[0];
+      const cls = [top ? 'c-' + top.type : '', key === todayIso ? 'today' : '', es.some(e => e.type === 'notice' || e.type === 'event') && top && top.type !== 'event' && top.type !== 'notice' ? 'dot' : ''].filter(Boolean).join(' ');
       cells.push(`<td${cls ? ` class="${cls}"` : ''}><span>${d}</span></td>`);
     }
     while (cells.length % 7) cells.push('<td></td>');
     const rows = [];
     for (let i = 0; i < cells.length; i += 7) rows.push('<tr>' + cells.slice(i, i + 7).join('') + '</tr>');
     // the month's dates (each event once, at its first day in this month)
-    const list = D.filter(e => e[0].slice(0, 7) === month || (e[1] && e[0].slice(0, 7) < month && e[1].slice(0, 7) >= month))
-      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : RANK[b[2]] - RANK[a[2]]));
+    const list = EV.filter(e => e.s.slice(0, 7) === month || (e.e && e.s.slice(0, 7) < month && e.e.slice(0, 7) >= month))
+      .sort((a, b) => (a.s < b.s ? -1 : a.s > b.s ? 1 : RANK[b.type] - RANK[a.type]));
     const when = e => {
-      const a = parse(e[0]), b = e[1] && parse(e[1]);
+      const a = parse(e.s), b = e.e && parse(e.e);
       return b ? `${fmtDay.format(a)} – ${fmtDay.format(b)}` : fmtDay.format(a);
     };
     const i = MONTHS.indexOf(month);
@@ -83,7 +90,7 @@
 <div class="cal-head"><button type="button" class="cal-nav" data-step="-1"${i === 0 ? ' disabled' : ''} aria-label="${esc(t('sl.cal.prev'))}">‹</button><h3 aria-live="polite">${esc(fmtMonth.format(first))}</h3><button type="button" class="cal-nav" data-step="1"${i === MONTHS.length - 1 ? ' disabled' : ''} aria-label="${esc(t('sl.cal.next'))}">›</button></div>
 <table><caption class="sr">${esc(fmtMonth.format(first))}</caption><thead><tr>${wk.map((w, j) => `<th scope="col"><abbr title="${esc(wkLong[j])}">${esc(w)}</abbr></th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>
 </div>
-<ul class="cal-list">${list.map(e => `<li class="t-${e[2]}"><b>${esc(when(e))}</b><span>${esc(label(e))}</span></li>`).join('')}</ul>
+<ul class="cal-list">${list.map(e => `<li class="t-${e.type}"><b>${esc(when(e))}</b><span>${esc(e.label())}</span></li>`).join('')}</ul>
 </div>
 <ul class="cal-key">${LEGEND.map(k => `<li><i class="k-${k}" aria-hidden="true"></i>${esc(t('sl.cal.k.' + k))}</li>`).join('')}</ul>`;
   }
@@ -93,8 +100,8 @@
     const next = s => { const d = parse(s); d.setDate(d.getDate() + 1); return iso(d).replace(/-/g, '') };
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     const fold = s => s.replace(/([,;\\])/g, '\\$1');
-    const ev = D.map((e, n) => ['BEGIN:VEVENT', `UID:cca-2026-27-${n}@bvcca.com`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${e[0].replace(/-/g, '')}`,
-      `DTEND;VALUE=DATE:${next(e[1] || e[0])}`, `SUMMARY:${fold(label(e))}`, 'LOCATION:3200 Cavitt Avenue\\, Bryan\\, TX 77801', 'END:VEVENT'].join('\r\n'));
+    const ev = EV.map((e, n) => ['BEGIN:VEVENT', `UID:${e.id || 'cca-2026-27-' + n}@bvcca.com`, `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${e.s.replace(/-/g, '')}`,
+      `DTEND;VALUE=DATE:${next(e.e || e.s)}`, `SUMMARY:${fold(e.label())}`, 'LOCATION:3200 Cavitt Avenue\\, Bryan\\, TX 77801', 'END:VEVENT'].join('\r\n'));
     const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Cornerstone Christian Academy//School Calendar 2026-27//EN', 'CALSCALE:GREGORIAN',
       'X-WR-CALNAME:Cornerstone 2026-27'].concat(ev, ['END:VCALENDAR']).join('\r\n') + '\r\n';
     const url = URL.createObjectURL(new Blob([body], { type: 'text/calendar' }));
@@ -117,4 +124,12 @@
   const icsBtn = document.getElementById('calIcs');
   if (icsBtn) icsBtn.addEventListener('click', ics);
   I18N.onChange(render);
+  // the office's current dates (js/supabase.js); unknown types fall back to an event
+  if (typeof loadPublicEvents === 'function') loadPublicEvents().then(rows => {
+    if (!rows) return;
+    EV = rows.map(r => ({ id: r.id, s: r.starts_on, e: r.ends_on && r.ends_on !== r.starts_on ? r.ends_on : null, type: r.kind in RANK ? r.kind : 'event', label: () => eventText(r, 'title', I18N.lang) }));
+    root.dataset.source = 'live';
+    index();
+    if (I18N.lang && document.documentElement.classList.contains('i18n-pending') === false) render();
+  });
 })();

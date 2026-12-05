@@ -1,5 +1,5 @@
 // Site search: finds the right section in every language and is usable by keyboard.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { open, axe } = require('./helpers');
 
 const CASES = [

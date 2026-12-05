@@ -1,5 +1,5 @@
 // Online forms (forms/): validation, completed PDF download, email to the office.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { open, layoutIssues, axe } = require('./helpers');
 
 const pdfOf = async dl => { const fs = require('fs'); const b = fs.readFileSync(await dl.path()); return b };

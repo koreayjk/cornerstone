@@ -1,5 +1,5 @@
 // Public site: every page in every language, on desktop and mobile.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./fixtures');
 const { LANGS, PAGES, MENU_PAGES, open, scrollThrough, layoutIssues, axe } = require('./helpers');
 
 for (const pg of PAGES.concat(['404.html'])) {

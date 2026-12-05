@@ -55,9 +55,10 @@ insert into public.attendance (student_id, date, status, recorded_by) values
 insert into public.doc_requests (id, student_id, requested_by, type, purpose, copies, language, delivery) values
 ('e0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001', '11111111-1111-4111-8111-111111111111', 'enrollment', 'Visa / consulate', 1, 'en', 'digital');
 
-insert into public.events (title, translations, starts_at, all_day, location) values
-('Christmas Program', '{"ko":{"title":"성탄 프로그램"}}', '2026-12-04 18:30-06', false, 'Sanctuary'),
-('Spring break', '{}', '2027-03-16 00:00-05', true, null);
+insert into public.events (title, translations, starts_on, start_time, kind, location, is_public) values
+('Christmas Program', '{"ko":{"title":"성탄 프로그램"}}', '2026-12-04', '18:30', 'event', 'Sanctuary', true),
+('Spring break', '{}', '2027-03-16', null, 'off', null, true),
+('Staff retreat', '{}', '2027-01-08', null, 'staff', null, false);
 
 insert into storage.objects (bucket_id, name) values
 ('documents', 'a0000000-0000-4000-8000-000000000001/e0000000-0000-4000-8000-000000000001.pdf'),

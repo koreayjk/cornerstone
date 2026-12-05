@@ -1,4 +1,4 @@
-// Live admissions (Supabase, office only): the board on the Students page follows the school's
+// Live admissions and attendance alerts (Supabase, office only): the board on the Students page follows the school's
 // process — inquiry → free 3-day trial → application → interview → enrolled (or "not now").
 // Enrolling creates the student record and links it to the admission; the office then sets up
 // tuition and invites the parent (both prefilled from here). RLS: only the office reads these rows.
@@ -20,8 +20,8 @@ const liveAdmDays = a => Math.max(0, Math.round((new Date(today() + 'T12:00:00')
 function liveStudentsView() {
   const tab = LIVE.adm.tab;
   const b = (k, label, n) => `<button class="${tab === k ? 'on' : ''}" aria-pressed="${tab === k}" onclick="liveAdmTab('${k}')">${esc(t(label))}${n != null ? ` <span>${n}</span>` : ''}</button>`;
-  return `<div class="kids off-tabs" role="group" aria-label="${esc(t('off.tabs'))}">${b('roster', 'off.tab.records', LIVE.students.length)}${b('adm', 'off.tab.adm', liveAdmOpen())}</div>`
-    + (tab === 'adm' ? liveAdmView() : liveRosterView());
+  return `<div class="kids off-tabs" role="group" aria-label="${esc(t('off.tabs'))}">${b('roster', 'off.tab.records', LIVE.students.length)}${b('adm', 'off.tab.adm', liveAdmOpen())}${b('att', 'off.tab.att', liveAlertRows().filter(r => r.level !== 'ok').length)}</div>`
+    + (tab === 'adm' ? liveAdmView() : tab === 'att' ? liveAlertView() : liveRosterView());
 }
 function liveAdmTab(k) { LIVE.adm.tab = k; LIVE.adm.open = null; render() }
 
@@ -139,4 +139,48 @@ async function liveAdmTuition(id) {
   const a = LIVE.adm.list.find(x => x.id === id); if (!a) return;
   await liveLoadTuition();
   LIVE.fin.setup = a.student_id; go('fin');
+}
+
+// ---------- attendance alerts (from teachers' daily attendance) ----------
+// 2026-27 Student Handbook: grades 9–12 lose credit after 10 absences in a semester; K–8 may not
+// be promoted after 18 absences in the school year; 7 unexcused tardies in a semester send an
+// email home. "Watch" at 70% of the limit or 5 tardies. Excused absences still count as absences.
+const liveSemStart = () => { const d = today(), m = +d.slice(5, 7); return m >= 8 ? d.slice(0, 4) + '-08-01' : d.slice(0, 4) + '-01-01' };
+function liveAlertRows() {
+  const sem = liveSemStart(), year = liveYearStart();
+  return LIVE.students.filter(s => !(LIVE.records[s.id] || {}).withdrawn).map(s => {
+    const hs = s.grade >= 9, from = hs ? sem : year, limit = hs ? 10 : 18;
+    const mine = (LIVE.att || []).filter(a => a.student_id === s.id);
+    const away = mine.filter(a => a.date >= from && (a.status === 'absent' || a.status === 'excused'));
+    const abs = away.length, exc = away.filter(a => a.status === 'excused').length;
+    const tardy = mine.filter(a => a.date >= sem && a.status === 'tardy').length;
+    const level = abs >= limit || tardy >= 7 ? 'limit' : abs / limit >= 0.7 || tardy >= 5 ? 'watch' : 'ok';
+    return { s, abs, exc, tardy, limit, hs, level };
+  }).sort((a, b) => ({ limit: 0, watch: 1, ok: 2 }[a.level] - { limit: 0, watch: 1, ok: 2 }[b.level]) || b.abs / b.limit - a.abs / a.limit);
+}
+function liveAlertView() {
+  const rows = liveAlertRows(), parents = id => LIVE.accts.filter(a => a.role === 'parent' && (a.students || []).includes(id));
+  return `<div class="box"><div class="boxh"><div><h2>${esc(t('attw.title'))}</h2><div class="sub">${esc(t('attw.sub'))}</div></div></div>
+<div class="tbl-wrap"><table class="fin-t att-t"><thead><tr><th>${esc(t('fin.th.student'))}</th><th>${esc(t('attw.th.abs'))}</th><th>${esc(t('attw.th.tardy'))}</th><th>${esc(t('attw.th.status'))}</th><th><span class="sr">${esc(t('fin.th.actions'))}</span></th></tr></thead><tbody>
+${rows.map(r => { const ps = parents(r.s.id); return `<tr class="lv-${r.level}"><td><b>${esc(liveStuName(r.s))}</b><small>${esc(liveGrade(r.s.grade))}${ps.length ? ' · ' + esc(ps.map(p => p.full_name).join(', ')) : ''}</small></td>
+<td><div class="bar2"><i style="width:${Math.min(100, Math.round(r.abs / r.limit * 100))}%"></i></div><small>${esc(t('attw.absOf', { n: r.abs, limit: r.limit, exc: r.exc }))}</small></td>
+<td><b>${r.tardy}</b><small>${esc(t('attw.tardyOf'))}</small></td>
+<td><span class="tag ${r.level === 'limit' ? 'urgent' : r.level === 'watch' ? 'gold' : 'green'}">${esc(t('attw.lv.' + r.level))}</span><small>${esc(r.level === 'ok' ? '' : t(r.tardy >= 7 ? 'attw.why.tardy' : r.hs ? 'attw.why.hs' : 'attw.why.k8'))}</small></td>
+<td class="act">${r.level !== 'ok' && ps.length ? `<button class="sbtn gold" onclick="liveAlertNotice('${r.s.id}')">${esc(t('attw.notice'))}</button>` : ''}</td></tr>` }).join('') || `<tr><td colspan="5" class="empty">${esc(t('live.stu.empty'))}</td></tr>`}
+</tbody></table></div><p class="fin-note">${esc(t('attw.note'))}</p></div>`;
+}
+// the notice is written in the parent's language (their account setting) and opens in their mail app
+async function liveAlertNotice(id) {
+  const r = liveAlertRows().find(x => x.s.id === id), p = LIVE.accts.find(a => a.role === 'parent' && (a.students || []).includes(id));
+  if (!r || !p) return;
+  const L = p.lang || 'en', phone = (LIVE.records[id] || {}).phone || '';
+  await I18N.loadLang(L);
+  const T = (k, v) => I18N.tIn(L, k, v), first = r.s.first_name;
+  const body = [T('rem.hello', { name: p.full_name }), r.tardy >= 7 ? T('attn.tardy', { name: first, n: r.tardy }) : T(r.hs ? 'attn.hs' : 'attn.k8', { name: first, n: r.abs, limit: r.limit }), T('attn.p2'), T('rem.sign')];
+  const subject = T('attn.subject', { name: first });
+  document.getElementById('doc').innerHTML = `<div class="doc-actions"><button onclick="closeModal()">${esc(t('docm.close'))}</button></div>
+<div class="rem"><h2>${esc(t('attw.notice'))}</h2><div class="rem-i"><div class="rem-h"><b>${esc(p.full_name)}</b><span>${[p.email, phone, L.toUpperCase()].filter(Boolean).map(esc).join(' · ')}</span></div>
+<p class="rem-s">${esc(subject)}</p>${body.map(l => `<p>${esc(l)}</p>`).join('')}
+<div class="btns"><a class="sbtn pri" href="mailto:${esc(p.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.join('\n\n'))}">${esc(t('fin.remEmail'))}</a></div></div></div>`;
+  openModal();
 }

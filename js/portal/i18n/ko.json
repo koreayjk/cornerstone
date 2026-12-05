@@ -771,5 +771,7 @@
   "live.adm.trialDay": "체험 일차",
   "live.adm.interview": "면접 날짜",
   "live.adm.confirmEnroll": "{name} 학생을 입학 처리할까요? 학생 명부에 추가됩니다.",
-  "live.adm.enrolled": "{name} 입학 완료. 다음: 수업료 설정과 학부모 초대."
+  "live.adm.enrolled": "{name} 입학 완료. 다음: 수업료 설정과 학부모 초대.",
+  "live.rec.phone": "보호자 전화번호",
+  "live.rec.officeOnly": "전화번호, 픽업 허용자, 건강 메모, 체크리스트는 사무실 전용입니다. 교사와 학부모에게는 보이지 않습니다."
 }

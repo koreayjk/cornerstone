@@ -22,7 +22,7 @@ function session() {
 async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, accounts = [], inviteStatus = 200, contacts = [] } = {}) {
   const writes = [];
   const s = session();
-  const db = { events: rows, announcements: [], announcement_reads: [], students: [], threads: [], messages: [], doc_requests: [], ...tables };
+  const db = { events: rows, announcements: [], announcement_reads: [], students: [], threads: [], messages: [], doc_requests: [], student_records: [], ...tables };
   let n = 100;
   await page.route(SUPABASE + '/**', async route => {
     const req = route.request(), url = new URL(req.url()), m = req.method();
@@ -630,5 +630,57 @@ test('the office runs admissions from inquiry to enrollment and invites the pare
   await expect(page.locator('#invEmail')).toHaveValue('new.parent@example.com');
   await expect(page.locator('#invLang')).toHaveValue('ko');
   await expect(page.locator(`#invKids input[value="${stu.id}"]`)).toBeChecked();
+  expect(problems).toEqual([]);
+});
+
+// the office's student record and attendance alerts (office only)
+test('the office keeps health notes and the checklist, withdraws a student and sees attendance alerts', async ({ page }, info) => {
+  const students = [{ ...KID, student_code: 'DEMO-1' }, { ...KID, id: 's-2', first_name: 'Little', grade: 4, student_code: 'DEMO-2' }];
+  const student_records = [{ student_id: 's-1', phone: '(000) 555-0100', pickup: 'Demo Parent', health: 'Demo allergy', checklist: ['app', 'imm'], withdrawn: false, withdrawn_on: null }];
+  // the high-schooler missed 8 days this semester (2 excused) and was late 7 times: limit reached
+  const day = n => `2026-${String(9 + Math.floor(n / 20)).padStart(2, '0')}-${String(1 + n % 20).padStart(2, '0')}`;
+  const attendance = [...Array.from({ length: 8 }, (_, i) => ({ id: 'a' + i, student_id: 's-1', date: day(i), status: i < 2 ? 'excused' : 'absent' })),
+    ...Array.from({ length: 7 }, (_, i) => ({ id: 't' + i, student_id: 's-1', date: day(20 + i), status: 'tardy' }))];
+  const accounts = [{ id: 'u-p', role: 'parent', full_name: 'The Lee Family', email: 'lee@example.com', lang: 'ko', invited_at: '2026-11-01', last_sign_in_at: '2026-11-02', students: ['s-1', 's-2'] }];
+  const writes = await mockSupabase(page, { tables: { students, student_records, attendance, tuition_accounts: [], payments: [], tuition_charges: [], billing_settings: [] }, accounts });
+  await page.clock.setFixedTime(new Date('2026-12-05T12:00:00'));
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('roster'));
+  const first = page.locator('#pbody .acct', { hasText: 'Demo Student' });
+  await expect(first).toContainText('2 of 6 done');
+  await expect(first.locator('.tag.urgent')).toHaveText('Demo allergy');
+
+  // edit: a new health note, the screening ticked; then withdraw the younger child
+  await first.getByRole('button', { name: 'Open record' }).click();
+  await expect(page.locator('#lsPickup')).toHaveValue('Demo Parent');
+  await page.fill('#lsHealth', 'Demo allergy · inhaler in office');
+  await page.check('#lsDoc_scr');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => writes.some(w => w.table === 'student_records')).toBe(true);
+  const rec = writes.find(w => w.table === 'student_records');
+  expect(rec.m).toBe('POST');
+  expect(rec.body).toMatchObject({ student_id: 's-1', phone: '(000) 555-0100', pickup: 'Demo Parent', health: 'Demo allergy · inhaler in office', checklist: ['app', 'imm', 'scr'], withdrawn: false });
+  await expect(first).toContainText('3 of 6 done');
+  await page.locator('#pbody .acct', { hasText: 'Little Student' }).getByRole('button', { name: 'Open record' }).click();
+  await page.check('#lsWithdrawn');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => writes.filter(w => w.table === 'student_records').length).toBe(2);
+  expect(writes.filter(w => w.table === 'student_records')[1].body).toMatchObject({ student_id: 's-2', withdrawn: true, withdrawn_on: '2026-12-05' });
+  await expect(page.locator('#pbody .acct.st-withdrawn')).toContainText('Little Student');
+
+  // attendance alerts: from the teachers' daily attendance, withdrawn students left out
+  await page.getByRole('button', { name: /^Attendance alerts/ }).click();
+  const row = page.locator('.att-t tbody tr', { hasText: 'Demo Student' });
+  await expect(row).toContainText('8 of 10 (2 excused)');
+  await expect(row.locator('.tag')).toHaveText('At limit');
+  await expect(page.locator('.att-t tbody')).not.toContainText('Little Student');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await row.getByRole('button', { name: 'Notice to family' }).click();
+  await expect(page.locator('#doc .rem-h')).toContainText('lee@example.com');
+  await expect(page.locator('#doc .rem-h')).toContainText('KO');
   expect(problems).toEqual([]);
 });

@@ -776,5 +776,7 @@
   "live.adm.trialDay": "Trial day",
   "live.adm.interview": "Interview date",
   "live.adm.confirmEnroll": "Enroll {name}? This adds the student to the roster.",
-  "live.adm.enrolled": "{name} enrolled. Next: tuition and the parent's invitation."
+  "live.adm.enrolled": "{name} enrolled. Next: tuition and the parent's invitation.",
+  "live.rec.phone": "Guardian phone",
+  "live.rec.officeOnly": "Phone, pick-up, health notes and the checklist are office only: teachers and parents never see them."
 }

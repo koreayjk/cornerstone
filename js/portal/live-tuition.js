@@ -51,7 +51,8 @@ async function liveLoadTuition() {
     const st = studs.find(s => s.id === a.student_id); if (!st) return null;
     const f = famOf[st.id];
     return { id: st.id, code: st.student_code || '', name: liveStuName(st), grade: st.grade, family: f.key, famLabel: f.label,
-      guardians: f.parents.map(p => ({ name: p.full_name, phone: '', email: p.email || '', lang: p.lang || 'en' })),
+      withdrawn: !!(LIVE.records[st.id] || {}).withdrawn,   // the office's record: withdrawn students stop being billed
+      guardians: f.parents.map(p => ({ name: p.full_name, phone: (LIVE.records[st.id] || {}).phone || '', email: p.email || '', lang: p.lang || 'en' })),
       plan: a.plan, classes: a.classes || 1, schedule: a.schedule, start: a.starts_on || undefined, noSibling: !a.sibling_discount,
       disc: Array.isArray(a.discounts) ? a.discounts : [], docs: [], dob: st.dob || '', pickup: '', health: '',
       extras: charges.filter(c => c.student_id === st.id).map(c => ({ id: c.id, kind: c.kind, date: c.charged_on, amount: +c.amount, note: c.note || '' })) };
@@ -66,7 +67,7 @@ async function liveFinDone(error, key) {
 
 // ---------- office: the demo's Tuition page, plus the students not set up yet ----------
 function liveFinOfficeView() {
-  const unset = LIVE.students.filter(s => !LIVE.fin.rows.some(a => a.student_id === s.id));
+  const unset = LIVE.students.filter(s => !LIVE.fin.rows.some(a => a.student_id === s.id) && !(LIVE.records[s.id] || {}).withdrawn);
   if (!unset.length) return finView();
   const sel = LIVE.fin.setup && unset.find(s => s.id === LIVE.fin.setup);
   const draft = sel && { id: sel.id, name: liveStuName(sel), plan: 'I', classes: 1, schedule: 'm10', disc: [], noSibling: false };

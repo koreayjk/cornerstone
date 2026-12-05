@@ -464,3 +464,8 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .adm-detail input:not([type=checkbox]),.adm-detail select{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;min-width:0}
 .adm-detail fieldset{border:0;padding:0;margin:0;display:grid;gap:4px}
 .adm-detail legend{font-size:12px;color:var(--muted);margin-bottom:4px}
+/* live roster: the office's record */
+.acct.st-withdrawn{opacity:.55}
+.live-check{display:inline-flex;vertical-align:middle;margin-right:4px}
+.live-check .mc{width:8px;height:12px;border-radius:2px}
+.acct-m .tag.urgent{display:inline-block;margin-top:6px;text-transform:none;letter-spacing:.02em;font-size:11px}

@@ -18,29 +18,40 @@ function session() {
   return { access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: 'authenticated', exp, aud: 'authenticated' })}.sig`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'refresh', user };
 }
 
-// Supabase stand-in: auth, profiles and a writable events table; records every write
-async function mockSupabase(page, rows = ROWS()) {
+// Supabase stand-in: auth, a profile with the given role, and writable tables; records every write
+async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {} } = {}) {
   const writes = [];
   const s = session();
+  const db = { events: rows, announcements: [], announcement_reads: [], ...tables };
+  let n = 100;
   await page.route(SUPABASE + '/**', async route => {
     const req = route.request(), url = new URL(req.url()), m = req.method();
     if (url.pathname === '/auth/v1/token') return json(route, s);
     if (url.pathname === '/auth/v1/user') return json(route, s.user);
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204 });
-    if (url.pathname === '/rest/v1/profiles') return json(route, [{ full_name: 'Office Tester', role: 'admin', lang: 'en' }]);
-    if (url.pathname === '/rest/v1/events') {
-      if (m === 'GET') return json(route, rows);
+    if (url.pathname === '/rest/v1/profiles') return json(route, [{ full_name: role === 'parent' ? 'The Lee Family' : 'Office Tester', role, lang: 'en' }]);
+    const table = (url.pathname.match(/^\/rest\/v1\/(\w+)$/) || [])[1];
+    if (table && db[table]) {
+      const rowsOf = db[table];
+      if (m === 'GET') return json(route, rowsOf);
       const body = req.postDataJSON ? req.postDataJSON() : null;
       const id = (url.searchParams.get('id') || '').replace(/^eq\./, '');
-      writes.push({ m, id, body });
-      if (m === 'POST') rows.push({ id: 'r' + (rows.length + 1), ...(Array.isArray(body) ? body[0] : body) });
-      if (m === 'PATCH') Object.assign(rows.find(r => r.id === id), body);
-      if (m === 'DELETE') rows.splice(rows.findIndex(r => r.id === id), 1);
+      writes.push({ table, m, id, body });
+      if (m === 'POST') for (const b of Array.isArray(body) ? body : [body]) rowsOf.push({ id: 'r' + (table === 'events' ? rowsOf.length + 1 : ++n), created_at: new Date().toISOString(), ...b });
+      if (m === 'PATCH') Object.assign(rowsOf.find(r => r.id === id), body);
+      if (m === 'DELETE') rowsOf.splice(rowsOf.findIndex(r => r.id === id), 1);
       return route.fulfill({ status: m === 'POST' ? 201 : 204 });
     }
     return json(route, []);
   });
   return writes;
+}
+async function signIn(page, email = 'office@example.com') {
+  await page.locator('#signin summary').click();
+  await page.fill('#siEmail', email);
+  await page.fill('#siPass', 'correct horse');
+  await page.locator('#signin button[type=submit]').click();
+  await expect(page.locator('body')).toHaveClass(/is-live/);
 }
 
 test('website calendar shows the office’s dates from the database', async ({ page }) => {
@@ -75,6 +86,7 @@ test('office signs in and adds, edits and deletes a date', async ({ page }, info
   await expect(page.locator('#portal')).toHaveClass(/open/);
   await expect(page.locator('body')).toHaveClass(/is-live/);
   if (info.project.name === 'desktop') await expect(page.locator('#meName')).toHaveText('Office Tester');
+  await page.evaluate(() => go('cal'));
   await expect(page.locator('.live-note')).toContainText('website’s calendar');
   if (info.project.name === 'desktop') await expect(page.locator('#brandSub')).toHaveText('Office Portal');
 
@@ -90,7 +102,7 @@ test('office signs in and adds, edits and deletes a date', async ({ page }, info
   if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.cal')).toContainText('Snow day');
-  const add = writes.find(w => w.m === 'POST').body;
+  const add = writes.find(w => w.table === 'events' && w.m === 'POST').body;
   expect(add).toMatchObject({ title: 'Snow day', starts_on: '2026-11-12', ends_on: null, kind: 'off', is_public: true, translations: { ko: { title: '눈 때문에 휴교', note: '' } } });
   await expect(page.locator('.pcal td.k-off')).toHaveCount(6);
 
@@ -104,13 +116,13 @@ test('office signs in and adds, edits and deletes a date', async ({ page }, info
   await page.fill('#lfEnd', '');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.cal')).toContainText('Snow day (icy roads)');
-  expect(writes.find(w => w.m === 'PATCH')).toMatchObject({ id: 'r3', body: { title: 'Snow day (icy roads)' } });
+  expect(writes.find(w => w.table === 'events' && w.m === 'PATCH')).toMatchObject({ id: 'r3', body: { title: 'Snow day (icy roads)' } });
 
   // delete
   page.once('dialog', d => d.accept());
   await page.getByRole('button', { name: 'Delete Snow day (icy roads)' }).click();
   await expect(page.locator('.cal')).not.toContainText('Snow day');
-  expect(writes.find(w => w.m === 'DELETE')).toMatchObject({ id: 'r3' });
+  expect(writes.find(w => w.table === 'events' && w.m === 'DELETE')).toMatchObject({ id: 'r3' });
   expect(problems).toEqual([]);
 });
 
@@ -132,7 +144,7 @@ test('an invitation link asks for a password, then signs in', async ({ page }) =
 
 test('a signed-in account the office never set up sees nothing', async ({ page }) => {
   await mockSupabase(page);
-  await page.route(SUPABASE + '/rest/v1/profiles**', r => json(r, []));
+  await page.route(SUPABASE + '/rest/v1/profiles**', r => json(r, []));  // registered later, so it wins
   await open(page, 'portal/', 'en');
   await page.locator('#signin summary').click();
   await page.fill('#siEmail', 'stranger@example.com');
@@ -148,4 +160,42 @@ test('an expired link explains how to get a new one', async ({ page }) => {
   await expect(page.locator('#siMsg')).toContainText('Forgot your password?');
   await expect(page.locator('#siEmail')).toBeFocused();
   expect(page.url()).not.toContain('error');
+});
+
+test('office publishes a notice and deletes it', async ({ page }, info) => {
+  const writes = await mockSupabase(page);
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await expect(page.locator('#ptitle')).toHaveText('Post a Notice');
+  await page.fill('#anT', 'Picture retakes Monday');
+  await page.fill('#anB', 'Retakes are in the gym from 9 AM.');
+  await page.selectOption('#anA', 'upper');
+  await page.selectOption('#anC', 'event');
+  await page.getByRole('button', { name: 'Publish notice' }).click();
+  await expect(page.locator('.ann h3', { hasText: 'Picture retakes Monday' })).toBeVisible();
+  expect(writes.find(w => w.table === 'announcements' && w.m === 'POST').body).toMatchObject({ author_id: 'u-office', title: 'Picture retakes Monday', audience: 'upper', category: 'event', translations: {} });
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  page.once('dialog', d => d.accept());
+  await page.getByRole('button', { name: 'Delete Picture retakes Monday' }).click();
+  await expect(page.locator('.ann h3', { hasText: 'Picture retakes Monday' })).toHaveCount(0);
+  expect(writes.some(w => w.table === 'announcements' && w.m === 'DELETE')).toBe(true);
+  expect(problems).toEqual([]);
+});
+
+test('a parent sees new notices in their language and reading marks them read', async ({ page }) => {
+  const anns = [
+    { id: 'a1', author_id: 'u-office', title: 'Spirit Week', body: 'Wear black and gold on Friday.', translations: { ko: { title: '스피릿 위크', body: '금요일에는 검정과 금색 옷을 입어요.' } }, audience: 'all', category: 'community', created_at: '2026-12-04T15:00:00Z', author: { full_name: 'Front Office' } },
+    { id: 'a2', author_id: 'u-office', title: 'Snow schedule', body: 'Late start at 10 AM.', translations: {}, audience: 'all', category: 'urgent', created_at: '2026-12-03T15:00:00Z', author: { full_name: 'Front Office' } }
+  ];
+  const writes = await mockSupabase(page, { role: 'parent', tables: { announcements: anns } });
+  await open(page, 'portal/', 'ko');
+  await signIn(page, 'family@example.com');
+  await expect(page.locator('.ann .new')).toHaveCount(2);              // still marked New while you read them
+  await expect(page.locator('.ann h3').first()).toHaveText('스피릿 위크');
+  await expect(page.locator('.ann h3').nth(1)).toHaveText('Snow schedule');   // no translation: shown as written
+  await expect(page.locator('#pnav .ct')).toHaveCount(0);
+  const read = writes.find(w => w.table === 'announcement_reads');
+  expect(read.body.map(r => r.announcement_id).sort()).toEqual(['a1', 'a2']);
+  await expect(page.locator('.p-top .sbtn.pri')).toHaveText('로그아웃');
 });

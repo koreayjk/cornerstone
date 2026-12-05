@@ -257,7 +257,7 @@ const titles = {
   parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', doc: 'documents', cal: 'calendar' },
   teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', cal: 'calendar' },
   admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', cal: 'calendar' },
-  live: { cal: 'calendar' } }[S.role];
+  live: { ann: S.role === 'live' && liveIsStaff() ? 'postNotice' : 'announcements', cal: 'calendar' } }[S.role];
 if (!titles[S.view]) S.view = S.role === 'live' ? 'cal' : 'home';
 document.getElementById('ptitle').textContent = t('title.' + titles[S.view]);
 const V = { parent: P, teacher: T, admin: A, live: LV }[S.role];
@@ -354,10 +354,12 @@ const calView = edit => {
 };
 
 // ---------- shared pieces ----------
-function annRow(a, full) { return `<div class="ann"><div class="t"><span class="tag ${tagCls(a.cat)}">${esc(t('cat.' + a.cat))}</span>${esc(fmt.day(a.date))} · ${esc(t('aud.' + a.aud))}${!a.read && !full ? ` · <b class="new">${esc(t('ann.new'))}</b>` : ''}</div><h3>${esc(I18N.tr(a, 'title'))}</h3>${full ? `<p>${esc(I18N.tr(a, 'body'))}</p>` : ''}</div>` }
+// del: the live portal's Delete button (js/portal/live.js); a.author: who posted it (live)
+function annRow(a, full, del) { return `<div class="ann"><div class="t"><span class="tag ${tagCls(a.cat)}">${esc(t('cat.' + a.cat))}</span>${esc(fmt.day(a.date))} · ${esc(t('aud.' + a.aud))}${a.author ? ` · ${esc(a.author)}` : ''}${!a.read && (!full || a.live) ? ` · <b class="new">${esc(t('ann.new'))}</b>` : ''}</div><h3>${esc(I18N.tr(a, 'title'))}</h3>${full ? `<p>${esc(I18N.tr(a, 'body'))}</p>` : ''}${del ? `<button class="sbtn ann-del" onclick="liveDeleteAnn('${a.id}')" aria-label="${esc(t('live.deleteX', { title: I18N.tr(a, 'title') }))}">${esc(t('live.delete'))}</button>` : ''}</div>` }
 const track = r => `<div class="rq-track${r.status === 3 ? ' rej' : ''}">${STEPS.map((s, i) => `<i class="${r.status !== 3 && i <= r.status ? 'on' : ''}"></i>`).join('')}</div>`;
 const statusTxt = r => t(r.status === 3 ? 'status.rejected' : 'status.' + STEPS[r.status]);
-function postForm() {
+// live: { list, canDelete(a) } for the live portal; the demo posts to S.announcements
+function postForm(live) {
 const name = l => I18N.LANGS[l].name;
 return `<div class="grid2"><div class="box"><h2>${esc(t('post.title'))}</h2><div class="sub">${esc(t('post.sub'))}</div>
 <label for="anT">${esc(t('post.fTitle'))}</label><input id="anT" placeholder="${esc(t('post.fTitlePh'))}">
@@ -367,8 +369,8 @@ return `<div class="grid2"><div class="box"><h2>${esc(t('post.title'))}</h2><div
 <details class="trs"><summary>${esc(t('post.translations'))}</summary><div class="hint">${esc(t('post.translationsSub'))}</div>
 ${TR_LANGS.map(l => `<label for="anT_${l}">${esc(t('post.trTitle', { lang: name(l) }))}</label><input id="anT_${l}" lang="${l}">
 <label for="anB_${l}">${esc(t('post.trMessage', { lang: name(l) }))}</label><textarea id="anB_${l}" lang="${l}" style="min-height:80px"></textarea>`).join('')}</details>
-<button class="sbtn pri" style="margin-top:18px;padding:13px 22px" onclick="postAnn()">${esc(t('post.publish'))}</button></div>
-<div class="box"><h2>${esc(t('post.published'))}</h2><div class="sub">${esc(t('post.publishedSub'))}</div>${S.announcements.map(a => annRow(a, true)).join('')}</div></div>`;
+<button class="sbtn pri" style="margin-top:18px;padding:13px 22px" onclick="${live ? 'livePostAnn()' : 'postAnn()'}">${esc(t('post.publish'))}</button></div>
+<div class="box"><h2>${esc(t('post.published'))}</h2><div class="sub">${esc(t('post.publishedSub'))}</div>${live ? (live.list.map(a => annRow(a, true, live.canDelete(a))).join('') || `<div class="empty">${esc(t('ann.empty'))}</div>`) : S.announcements.map(a => annRow(a, true)).join('')}</div></div>`;
 }
 
 // ---------- parent ----------

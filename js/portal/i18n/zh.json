@@ -650,5 +650,8 @@
   "live.confirmDelete": "要从校历中删除“{title}”吗？",
   "live.deleted": "已从校历中删除。",
   "brand.staff": "教职员门户",
-  "brand.office": "办公室门户"
+  "brand.office": "办公室门户",
+  "live.published": "已发布。家长现在即可在门户中看到。",
+  "live.confirmDeleteAnn": "要删除通知“{title}”吗？家长将无法再看到它。",
+  "live.deletedAnn": "通知已删除。"
 }

@@ -655,5 +655,8 @@
   "live.confirmDelete": "Delete “{title}” from the school calendar?",
   "live.deleted": "Deleted from the calendar.",
   "brand.staff": "Staff Portal",
-  "brand.office": "Office Portal"
+  "brand.office": "Office Portal",
+  "live.published": "Published. Families see it in the portal now.",
+  "live.confirmDeleteAnn": "Delete the notice “{title}”? Families will no longer see it.",
+  "live.deletedAnn": "Notice deleted."
 }

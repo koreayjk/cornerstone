@@ -419,3 +419,4 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .live-form{margin-bottom:24px}
 .chk{display:flex;align-items:center;gap:10px;margin:18px 0 0;letter-spacing:0;text-transform:none;font-size:13.5px;color:var(--ink);font-weight:500;cursor:pointer}
 .chk input{width:18px;height:18px;padding:0;flex:none}
+.ann .ann-del{margin-top:10px;padding:7px 12px}

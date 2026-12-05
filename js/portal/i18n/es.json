@@ -655,5 +655,8 @@
   "live.confirmDelete": "¿Eliminar “{title}” del calendario escolar?",
   "live.deleted": "Se eliminó del calendario.",
   "brand.staff": "Portal del personal",
-  "brand.office": "Portal de la oficina"
+  "brand.office": "Portal de la oficina",
+  "live.published": "Publicado. Las familias ya lo ven en el portal.",
+  "live.confirmDeleteAnn": "¿Eliminar el aviso “{title}”? Las familias ya no lo verán.",
+  "live.deletedAnn": "Aviso eliminado."
 }

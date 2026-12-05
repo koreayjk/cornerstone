@@ -5,7 +5,7 @@
 //   * sign-in: email + password, a one-time email link, or "forgot password"
 //   * invitation / reset links land here (#access_token=…&type=invite|recovery) → choose a password
 //   * signed in as office staff (admin): add, edit and delete dates; the website shows them at once
-const LIVE = { sb: null, user: null, profile: null, form: null, busy: false };
+const LIVE = { sb: null, user: null, profile: null, form: null, busy: false, anns: [] };
 const LIVE_KINDS = ['event', 'off', 'early', 'staff', 'sat', 'notice', 'last'];
 const LIVE_SESSION = (() => { try { return 'sb-' + new URL(CCA_SUPABASE.url).hostname.split('.')[0] + '-auth-token' } catch (e) { return '' } })();
 const LIVE_HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -100,8 +100,8 @@ async function liveEnter(user) {
     return liveMsg(t('live.noProfile'), true);
   }
   LIVE.user = user; LIVE.profile = profile;
-  await liveReload();
-  S.role = 'live'; S.view = 'cal'; S.calMonth = null;
+  await Promise.all([liveReload(), liveLoadAnns()]);
+  S.role = 'live'; S.view = 'ann'; S.calMonth = null;
   document.body.classList.add('is-live');
   const badge = document.querySelector('.p-top .demo');
   if (badge) { badge.dataset.i18n = 'live.badge'; badge.textContent = t('live.badge') }
@@ -139,7 +139,11 @@ liveBoot();
 
 // ---------- the live portal views ----------
 const liveIsAdmin = () => LIVE.profile && LIVE.profile.role === 'admin';
-function liveNav() { return [['cal', 'calendar', 'cal']] }
+const liveIsStaff = () => LIVE.profile && LIVE.profile.role !== 'parent';
+function liveNav() {
+  const unread = liveIsStaff() ? 0 : LIVE.anns.filter(a => !a.read).length;
+  return [['ann', liveIsStaff() ? 'postNotice' : 'announcements', 'ann', unread], ['cal', 'calendar', 'cal']];
+}
 function liveMe() {
   const p = LIVE.profile, av = document.getElementById('meAv');
   av.textContent = p.full_name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -149,6 +153,12 @@ function liveMe() {
   document.getElementById('meRole').textContent = t('live.role.' + p.role);
 }
 const LV = {
+  ann() {
+    if (liveIsStaff()) return postForm({ list: LIVE.anns, canDelete: a => liveIsAdmin() || a.authorId === LIVE.user.id });
+    const unread = LIVE.anns.filter(a => !a.read);
+    if (unread.length) setTimeout(() => liveMarkRead(unread), 0);   // shown in full = read
+    return `<div class="box"><h2 class="sr">${esc(t('title.announcements'))}</h2>${LIVE.anns.map(a => annRow(a, true)).join('') || `<div class="empty">${esc(t('ann.empty'))}</div>`}</div>`;
+  },
   cal() {
     const note = `<div class="box live-note"><b>${esc(t('live.badge'))}</b> ${esc(t(liveIsAdmin() ? 'live.noteAdmin' : 'live.note'))}</div>`;
     if (!liveIsAdmin()) return note + calView();
@@ -210,4 +220,46 @@ function liveDelete(id) {
     if (LIVE.form && LIVE.form.id === id) LIVE.form = null;
     await liveReload(); render(); toast(t('live.deleted'));
   });
+}
+
+// ---------- announcements (RLS: parents get only their audiences; staff post as themselves) ----------
+async function liveLoadAnns() {
+  const [{ data, error }, reads] = await Promise.all([
+    LIVE.sb.from('announcements').select('id,author_id,title,body,translations,audience,category,created_at,author:profiles!author_id(full_name)').order('created_at', { ascending: false }).limit(100),
+    LIVE.sb.from('announcement_reads').select('announcement_id').eq('user_id', LIVE.user.id)
+  ]);
+  if (error || !data) return;
+  const read = new Set(((reads && reads.data) || []).map(r => r.announcement_id));
+  LIVE.anns = data.map(r => {
+    const i18n = {};
+    for (const l of TR_LANGS) { const x = (r.translations || {})[l]; if (x) i18n[l] = { title: x.title || r.title, body: x.body || r.body } }
+    return { id: r.id, live: true, authorId: r.author_id, author: r.author && r.author.full_name, title: r.title, body: r.body, i18n,
+      date: localISO(new Date(r.created_at)).slice(0, 10), cat: r.category, aud: r.audience, read: read.has(r.id) || liveIsStaff() };
+  });
+}
+function livePostAnn() {
+  const v = id => document.getElementById(id).value.trim();
+  const title = v('anT'), body = v('anB');
+  if (!title || !body) return toast(t('toast.needTitle'));
+  const translations = {};
+  TR_LANGS.forEach(l => { const tt = v('anT_' + l), bb = v('anB_' + l); if (tt || bb) translations[l] = { title: tt || title, body: bb || body } });
+  liveRun(async () => {
+    const { error } = await LIVE.sb.from('announcements').insert({ author_id: LIVE.user.id, title, body, translations, audience: v('anA'), category: v('anC') });
+    if (error) return toast(t('live.saveFailed'));
+    await liveLoadAnns(); render(); toast(t('live.published'));
+  });
+}
+function liveDeleteAnn(id) {
+  const a = LIVE.anns.find(x => x.id === id); if (!a) return;
+  if (!confirm(t('live.confirmDeleteAnn', { title: I18N.tr(a, 'title') }))) return;
+  liveRun(async () => {
+    const { error } = await LIVE.sb.from('announcements').delete().eq('id', id);
+    if (error) return toast(t('live.saveFailed'));
+    await liveLoadAnns(); render(); toast(t('live.deletedAnn'));
+  });
+}
+async function liveMarkRead(list) {
+  list.forEach(a => { a.read = true });
+  renderNav();
+  await LIVE.sb.from('announcement_reads').upsert(list.map(a => ({ announcement_id: a.id, user_id: LIVE.user.id })), { onConflict: 'announcement_id,user_id', ignoreDuplicates: true });
 }

@@ -761,5 +761,15 @@
   "live.fin.upToDate": "已结清",
   "live.fin.next": "下次缴费",
   "live.fin.creditSub": "预付金额",
-  "live.fin.parentNote": "每月自动扣款日为 {day} 日。付款优先抵扣最早的费用。如有疑问：学校办公室 office@bvcca.com。"
+  "live.fin.parentNote": "每月自动扣款日为 {day} 日。付款优先抵扣最早的费用。如有疑问：学校办公室 office@bvcca.com。",
+  "live.adm.note": "办理入学会创建学生档案。随后在已入学卡片上设置学费并邀请家长。此看板仅办公室可见。",
+  "live.adm.declinedN": "{n} 个未继续。",
+  "live.adm.details": "详情",
+  "live.adm.tuition": "设置学费",
+  "live.adm.invite": "邀请家长",
+  "live.adm.hasParent": "已关联家长账户",
+  "live.adm.trialDay": "试读天数",
+  "live.adm.interview": "面试日期",
+  "live.adm.confirmEnroll": "为 {name} 办理入学？学生将加入名册。",
+  "live.adm.enrolled": "{name} 已入学。下一步：设置学费并邀请家长。"
 }

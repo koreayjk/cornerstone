@@ -101,7 +101,8 @@ async function liveEnter(user) {
   }
   LIVE.user = user; LIVE.profile = profile;
   await Promise.all([liveReload(), liveLoadAnns(), liveLoadMsgs(), liveLoadSchool(), profile.role !== 'teacher' ? liveLoadDocs() : null, profile.role === 'admin' ? liveLoadOffice() : null]);
-  if (profile.role !== 'teacher') await liveLoadTuition();   // needs the roster and parent links above
+  if (profile.role !== 'teacher') await liveLoadTuition();
+  if (profile.role === 'admin') await liveLoadAdmissions();   // needs the roster and parent links above
   liveListen();
   S.role = 'live'; S.view = 'ann'; S.calMonth = null;
   document.body.classList.add('is-live');
@@ -148,7 +149,7 @@ function liveNav() {
   if (!liveIsStaff()) return [['ann', 'announcements', 'ann', unread], msgs, ['acad', 'academics', 'acad'], ['doc', 'documents', 'doc'], ['fin', 'tuition', 'money', liveFinLate()], ['cal', 'calendar', 'cal']];
   const nav = [['ann', 'postNotice', 'ann'], msgs, ['gb', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['cal', 'calendar', 'cal']];
   if (liveIsAdmin()) nav.splice(2, 0, ['doc', 'requests', 'inbox', liveDocPending()], ['fin', 'tuition', 'money', liveFinLate()]);
-  if (liveIsAdmin()) nav.push(['roster', 'students', 'roster'], ['classes', 'classes', 'acad'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
+  if (liveIsAdmin()) nav.push(['roster', 'students', 'roster', liveAdmOpen()], ['classes', 'classes', 'acad'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
   return nav;
 }
 function liveMe() {
@@ -177,7 +178,7 @@ const LV = {
   gb: () => liveGradebookView(),
   att: () => liveAttView(),
   classes: () => liveClassesView(),
-  roster: () => liveRosterView(),
+  roster: () => liveStudentsView(),
   accts: () => liveAcctsView(),
   fin: () => liveIsAdmin() ? liveFinOfficeView() : liveFinParentView(),
   settings: () => liveIsAdmin() ? settingsView() : ''
@@ -339,6 +340,7 @@ function liveStuSave(ev) {
   });
 }
 function liveAcctsView() {
+  const pre = LIVE.invPrefill || {};   // from an enrolled admission (live-admissions.js)
   const stu = id => { const s = LIVE.students.find(x => x.id === id); return s ? liveStuName(s) : '' };
   const list = LIVE.accts.map(a => {
     const on = !!a.last_sign_in_at;
@@ -346,16 +348,16 @@ function liveAcctsView() {
 <div class="acct-a"><span class="tag ${on ? 'green' : 'gold'}">${esc(t(on ? 'acct.status.active' : 'acct.status.invited'))}</span></div></div>`;
   }).join('');
   const kids = LIVE.students.length
-    ? LIVE.students.map(s => `<label class="chk"><input type="checkbox" value="${s.id}"><span>${esc(liveStuName(s))} · ${esc(liveGrade(s.grade))}</span></label>`).join('')
+    ? LIVE.students.map(s => `<label class="chk"><input type="checkbox" value="${s.id}"${pre.student === s.id ? ' checked' : ''}><span>${esc(liveStuName(s))} · ${esc(liveGrade(s.grade))}</span></label>`).join('')
     : `<p class="hint">${esc(t('live.acct.noStudents'))}</p>`;
   const roleSel = S.inviteRole || 'parent';
   return `<div class="grid2">
 <div class="box"><h2>${esc(t('acct.inviteTitle'))}</h2><div class="sub">${esc(t('live.acct.inviteSub'))}</div>
 <div class="inq-err" id="invErr" role="alert" hidden></div>
-<label for="invName">${esc(t('acct.name'))}</label><input id="invName" autocomplete="off">
-<label for="invEmail">${esc(t('acct.email'))}</label><input id="invEmail" type="email" autocomplete="off">
+<label for="invName">${esc(t('acct.name'))}</label><input id="invName" autocomplete="off" value="${esc(pre.name || '')}">
+<label for="invEmail">${esc(t('acct.email'))}</label><input id="invEmail" type="email" autocomplete="off" value="${esc(pre.email || '')}">
 <div class="row2"><div><label for="invRole">${esc(t('acct.role'))}</label><select id="invRole" onchange="S.inviteRole=this.value;document.getElementById('invKids').hidden=this.value!=='parent'">${['parent', 'teacher', 'admin'].map(r => `<option value="${r}"${r === roleSel ? ' selected' : ''}>${esc(t('role.' + r))}</option>`).join('')}</select></div>
-<div><label for="invLang">${esc(t('acct.lang'))}</label><select id="invLang">${LANG_OPTS()}</select></div></div>
+<div><label for="invLang">${esc(t('acct.lang'))}</label><select id="invLang">${LANG_OPTS().replace(`value="${pre.lang}"`, `value="${pre.lang}" selected`)}</select></div></div>
 <fieldset class="invkids" id="invKids"${roleSel === 'parent' ? '' : ' hidden'}><legend>${esc(t('acct.students'))}</legend>${kids}</fieldset>
 <button class="sbtn pri" style="margin-top:18px;padding:13px 22px" onclick="liveInvite()">${esc(t('acct.send'))}</button></div>
 <div class="box"><h2>${esc(t('acct.listTitle'))}</h2><div class="sub">${esc(t('live.acct.listSub', { n: LIVE.accts.length }))}</div>${list}</div></div>`;
@@ -378,7 +380,7 @@ function liveInvite() {
       box.hidden = false; box.textContent = t(status === 409 ? 'acct.e.dup' : 'live.acct.failed');
       return;
     }
-    S.inviteRole = null;
+    S.inviteRole = null; LIVE.invPrefill = null;
     await liveLoadOffice(); render(); toast(t('live.acct.sent', { email }));
   });
 }

@@ -422,3 +422,13 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .ann .ann-del{margin-top:10px;padding:7px 12px}
 .live-start{margin-bottom:16px;padding:18px 20px}.live-start label{display:block;font-size:12px;color:var(--muted);margin-bottom:8px}.live-start .si-row{margin-top:0;gap:10px}.live-start select{flex:1 1 240px;min-width:0}
 @media (min-width:641px){.live-start+.msgs{height:calc(100vh - 300px);min-height:420px}}
+.live-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:18px}
+.live-pick label{margin-top:0}
+.live-pick-one{max-width:320px}
+.gb-kind{font-weight:500;color:var(--muted);font-size:11px}
+.gbadd select{width:auto}
+.live-kid{margin-bottom:24px}
+.live-asg summary{font-size:12px;color:var(--muted);cursor:pointer;margin-top:4px}
+.live-asg ul,.live-att{list-style:none;margin:8px 0 0;padding:0;font-size:12.5px}
+.live-asg li{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border-bottom:1px solid var(--line)}
+.live-att li{color:var(--muted);padding:2px 0}

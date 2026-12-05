@@ -653,5 +653,7 @@
   "live.saved": "Guardado. Solo las familias y el personal con sesión iniciada ven esta fecha.",
   "live.savedPublic": "Guardado. El calendario del sitio web ya lo muestra.",
   "live.confirmDelete": "¿Eliminar “{title}” del calendario escolar?",
-  "live.deleted": "Se eliminó del calendario."
+  "live.deleted": "Se eliminó del calendario.",
+  "brand.staff": "Portal del personal",
+  "brand.office": "Portal de la oficina"
 }

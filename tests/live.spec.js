@@ -76,6 +76,7 @@ test('office signs in and adds, edits and deletes a date', async ({ page }, info
   await expect(page.locator('body')).toHaveClass(/is-live/);
   if (info.project.name === 'desktop') await expect(page.locator('#meName')).toHaveText('Office Tester');
   await expect(page.locator('.live-note')).toContainText('website’s calendar');
+  if (info.project.name === 'desktop') await expect(page.locator('#brandSub')).toHaveText('Office Portal');
 
   // add
   await page.evaluate(() => { S.calMonth = '2026-11'; render() });

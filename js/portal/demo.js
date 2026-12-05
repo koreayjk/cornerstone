@@ -224,7 +224,13 @@ document.getElementById('pnav').innerHTML = items.map(([k, l, i, c]) => btn(k, l
 document.getElementById('mtab').innerHTML = items.map(([k, l, i, c]) => btn(k, l, i, c, true)).join('');
 }
 const ME = { parent: ['KF', 'var(--gold)', '#111'], teacher: ['ST', 'var(--navy3)', '#fff'], admin: ['FO', '#3a3a40', '#fff'] };
+// sidebar subtitle follows who is signed in: Family / Staff / Office Portal
+function setBrand(role) {
+const el = document.getElementById('brandSub'), key = { teacher: 'brand.staff', admin: 'brand.office' }[role] || 'brand.portal';
+el.dataset.i18n = key; el.textContent = t(key);
+}
 function renderMe() {
+setBrand(S.role === 'live' ? LIVE.profile.role : S.role);
 if (S.role === 'live') return liveMe();
 const [ini, bg, fg] = ME[S.role], av = document.getElementById('meAv');
 av.textContent = ini; av.style.background = bg; av.style.color = fg;

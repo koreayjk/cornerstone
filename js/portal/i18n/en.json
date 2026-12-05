@@ -653,5 +653,7 @@
   "live.saved": "Saved. Only signed-in families and staff see this date.",
   "live.savedPublic": "Saved. The website calendar shows it now.",
   "live.confirmDelete": "Delete “{title}” from the school calendar?",
-  "live.deleted": "Deleted from the calendar."
+  "live.deleted": "Deleted from the calendar.",
+  "brand.staff": "Staff Portal",
+  "brand.office": "Office Portal"
 }

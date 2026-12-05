@@ -257,7 +257,7 @@ const titles = {
   parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', doc: 'documents', cal: 'calendar' },
   teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', cal: 'calendar' },
   admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', cal: 'calendar' },
-  live: { ann: S.role === 'live' && liveIsStaff() ? 'postNotice' : 'announcements', cal: 'calendar', ...(S.role === 'live' && liveIsAdmin() ? { roster: 'students', accts: 'accounts' } : {}) } }[S.role];
+  live: { ann: S.role === 'live' && liveIsStaff() ? 'postNotice' : 'announcements', msg: 'messages', cal: 'calendar', ...(S.role === 'live' && liveIsAdmin() ? { roster: 'students', accts: 'accounts' } : {}) } }[S.role];
 if (!titles[S.view]) S.view = S.role === 'live' ? 'cal' : 'home';
 document.getElementById('ptitle').textContent = t('title.' + titles[S.view]);
 const V = { parent: P, teacher: T, admin: A, live: LV }[S.role];

@@ -5,7 +5,7 @@
 //   * sign-in: email + password, a one-time email link, or "forgot password"
 //   * invitation / reset links land here (#access_token=…&type=invite|recovery) → choose a password
 //   * signed in as office staff (admin): add, edit and delete dates; the website shows them at once
-const LIVE = { sb: null, user: null, profile: null, form: null, busy: false, anns: [], students: [], accts: [], stuForm: null };
+const LIVE = { sb: null, user: null, profile: null, form: null, busy: false, anns: [], students: [], accts: [], stuForm: null, threads: [], contacts: [], thread: null, rt: null };
 const LIVE_KINDS = ['event', 'off', 'early', 'staff', 'sat', 'notice', 'last'];
 const LIVE_SESSION = (() => { try { return 'sb-' + new URL(CCA_SUPABASE.url).hostname.split('.')[0] + '-auth-token' } catch (e) { return '' } })();
 const LIVE_HASH = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -100,7 +100,8 @@ async function liveEnter(user) {
     return liveMsg(t('live.noProfile'), true);
   }
   LIVE.user = user; LIVE.profile = profile;
-  await Promise.all([liveReload(), liveLoadAnns(), profile.role === 'admin' ? liveLoadOffice() : null]);
+  await Promise.all([liveReload(), liveLoadAnns(), liveLoadMsgs(), profile.role === 'admin' ? liveLoadOffice() : null]);
+  liveListen();
   S.role = 'live'; S.view = 'ann'; S.calMonth = null;
   document.body.classList.add('is-live');
   const badge = document.querySelector('.p-top .demo');
@@ -142,7 +143,7 @@ const liveIsAdmin = () => LIVE.profile && LIVE.profile.role === 'admin';
 const liveIsStaff = () => LIVE.profile && LIVE.profile.role !== 'parent';
 function liveNav() {
   const unread = liveIsStaff() ? 0 : LIVE.anns.filter(a => !a.read).length;
-  const nav = [['ann', liveIsStaff() ? 'postNotice' : 'announcements', 'ann', unread], ['cal', 'calendar', 'cal']];
+  const nav = [['ann', liveIsStaff() ? 'postNotice' : 'announcements', 'ann', unread], ['msg', 'messages', 'msg', LIVE.threads.filter(liveUnread).length], ['cal', 'calendar', 'cal']];
   if (liveIsAdmin()) nav.push(['roster', 'students', 'roster'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
   return nav;
 }
@@ -166,6 +167,7 @@ const LV = {
     if (!liveIsAdmin()) return note + calView();
     return note + (LIVE.form ? liveFormBox() : `<div class="live-add"><button class="sbtn pri" onclick="liveNew()">${esc(t('live.add'))}</button></div>`) + calView(true);
   },
+  msg: () => liveMsgView(),
   roster: () => liveRosterView(),
   accts: () => liveAcctsView()
 };
@@ -368,4 +370,108 @@ function liveInvite() {
     S.inviteRole = null;
     await liveLoadOffice(); render(); toast(t('live.acct.sent', { email }));
   });
+}
+
+// ---------- messages: 1:1 threads between a parent and a teacher / the office about one student ----------
+// RLS: only the two people in a thread read and write it; message_contacts() lists whom the
+// caller may start a conversation with. New messages arrive through Supabase Realtime.
+const liveMine = m => m.sender_id === LIVE.user.id;
+const liveUnread = th => th.msgs.some(m => !m.read_at && !liveMine(m));
+const liveIsParentSide = th => th.parent_id === LIVE.user.id;
+function liveContact(th) {
+  const c = LIVE.contacts.find(x => x.student_id === th.student_id && x.person_id === (liveIsParentSide(th) ? th.teacher_id : th.parent_id)) || {};
+  const other = liveIsParentSide(th) ? th.teacher : th.parent;
+  return { name: (other && other.full_name) || c.person_name || '—', role: liveIsParentSide(th) ? ((other && other.role) || c.person_role) : 'parent',
+    student: th.student ? `${th.student.first_name} ${th.student.last_name}` : c.student_name || '' };
+}
+async function liveLoadMsgs() {
+  const me = LIVE.user.id;
+  const [th, ct] = await Promise.all([
+    LIVE.sb.from('threads').select('id,student_id,parent_id,teacher_id,created_at,student:students(first_name,last_name),parent:profiles!parent_id(full_name),teacher:profiles!teacher_id(full_name,role)')
+      .or(`parent_id.eq.${me},teacher_id.eq.${me}`).order('created_at', { ascending: false }),
+    LIVE.sb.rpc('message_contacts')
+  ]);
+  if (!ct.error && ct.data) LIVE.contacts = ct.data;
+  if (th.error || !th.data) return;
+  const ids = th.data.map(x => x.id);
+  const ms = ids.length ? await LIVE.sb.from('messages').select('id,thread_id,sender_id,body,created_at,read_at').in('thread_id', ids).order('created_at').limit(2000) : { data: [] };
+  const by = {};
+  ((ms && ms.data) || []).forEach(m => { (by[m.thread_id] = by[m.thread_id] || []).push(m) });
+  LIVE.threads = th.data.map(x => ({ ...x, msgs: by[x.id] || [] }));
+  liveSortThreads();
+}
+const liveLast = th => th.msgs.length ? th.msgs[th.msgs.length - 1].created_at : th.created_at;
+function liveSortThreads() { LIVE.threads.sort((a, b) => liveLast(b).localeCompare(liveLast(a))) }
+const liveInitials = n => n.replace(/^(the|mr\.?|mrs\.?|ms\.?|dr\.?)\s+/i, '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+function liveMsgView() {
+  const used = new Set(LIVE.threads.map(th => th.student_id + '|' + (liveIsParentSide(th) ? th.teacher_id : th.parent_id)));
+  const fresh = LIVE.contacts.filter(c => !used.has(c.student_id + '|' + c.person_id));
+  const starter = fresh.length ? `<div class="box live-start"><label for="lmTo">${esc(t('live.msg.start'))}</label><div class="si-row"><select id="lmTo">${fresh.map(c =>
+    `<option value="${c.student_id}|${c.person_id}">${esc(c.person_name)}${c.person_role === 'admin' ? ' (' + esc(t('msg.office')) + ')' : ''} · ${esc(t('live.msg.about', { student: c.student_name }))}</option>`).join('')}</select>
+<button class="sbtn pri" onclick="liveStartThread()">${esc(t('live.msg.open'))}</button></div></div>` : '';
+  const list = LIVE.threads;
+  if (!list.length) return starter + `<div class="box"><div class="empty">${esc(t(LIVE.contacts.length ? 'msg.none' : 'live.msg.noContacts'))}</div></div>`;
+  let th = list.find(x => x.id === LIVE.thread); if (!th) { th = list[0]; LIVE.thread = th.id }
+  if (liveUnread(th)) setTimeout(() => liveMarkThreadRead(th), 0);
+  setTimeout(() => { const cb = document.getElementById('cb'); if (cb) cb.scrollTop = cb.scrollHeight }, 0);
+  const av = x => { const c = liveContact(x); return `<div class="av" style="background:${c.role === 'parent' ? 'var(--gold);color:#111' : 'var(--navy3);color:#fff'}">${esc(liveInitials(c.name))}</div>` };
+  const sub = x => { const c = liveContact(x); return [c.role === 'admin' ? t('msg.office') : '', t('live.msg.about', { student: c.student })].filter(Boolean).join(' · ') };
+  const preview = x => x.msgs.length ? x.msgs[x.msgs.length - 1].body : t('live.msg.empty');
+  const c = liveContact(th);
+  return starter + `<div class="msgs"><div class="th-list">${list.map(x => `<button class="th ${x.id === th.id ? 'on' : ''}"${x.id === th.id ? ' aria-current="true"' : ''} onclick="liveOpenThread('${x.id}')">${av(x)}<div style="min-width:0"><b>${esc(liveContact(x).name)}</b><small>${esc(preview(x))}</small></div>${liveUnread(x) ? `<span class="dot" aria-label="${esc(t('live.msg.unread'))}"></span>` : ''}</button>`).join('')}</div>
+<div class="conv"><div class="conv-h">${av(th)}<div><b>${esc(c.name)}</b><br><small style="color:var(--muted)">${esc(sub(th))}</small></div></div>
+<div class="conv-b" id="cb" aria-live="polite">${th.msgs.map(m => `<div class="bub ${liveMine(m) ? 'me' : ''}">${esc(m.body)}<small>${esc(msgTime(localISO(new Date(m.created_at))))}</small></div>`).join('') || `<div class="empty">${esc(t('live.msg.empty'))}</div>`}</div>
+<div class="conv-f"><input id="mIn" maxlength="5000" placeholder="${esc(t('msg.ph'))}" aria-label="${esc(t('msg.ph'))}" onkeydown="if(event.key==='Enter'&&!event.isComposing)liveSend()"><button class="sbtn pri" onclick="liveSend()">${esc(t('msg.send'))}</button></div></div></div>`;
+}
+function liveOpenThread(id) { LIVE.thread = id; render() }
+// re-render without losing what the person is typing
+function liveRerender() {
+  const i = document.getElementById('mIn'), v = i ? i.value : '', focused = i && document.activeElement === i;
+  render();
+  const j = document.getElementById('mIn'); if (j && v) j.value = v; if (j && focused) j.focus();
+}
+async function liveMarkThreadRead(th) {
+  const now = new Date().toISOString();
+  th.msgs.forEach(m => { if (!m.read_at && !liveMine(m)) m.read_at = now });
+  renderNav();
+  const i = document.querySelector('.th.on .dot'); if (i) i.remove();
+  await LIVE.sb.from('messages').update({ read_at: now }).eq('thread_id', th.id).neq('sender_id', LIVE.user.id).is('read_at', null);
+}
+function liveStartThread() {
+  const [student_id, person_id] = document.getElementById('lmTo').value.split('|');
+  const c = LIVE.contacts.find(x => x.student_id === student_id && x.person_id === person_id); if (!c) return;
+  const me = LIVE.user.id, parent = LIVE.profile.role === 'parent';
+  const row = { id: crypto.randomUUID(), student_id, parent_id: parent ? me : person_id, teacher_id: parent ? person_id : me };
+  liveRun(async () => {
+    const { error } = await LIVE.sb.from('threads').insert(row);
+    if (error) return toast(t('live.saveFailed'));
+    LIVE.thread = row.id;
+    await liveLoadMsgs();
+    if (!LIVE.threads.some(x => x.id === row.id)) LIVE.threads.unshift({ ...row, created_at: new Date().toISOString(), msgs: [] });
+    render(); const i = document.getElementById('mIn'); if (i) i.focus();
+  });
+}
+function liveSend() {
+  const i = document.getElementById('mIn'), body = i.value.trim(), th = LIVE.threads.find(x => x.id === LIVE.thread);
+  if (!body || !th) return;
+  const row = { id: crypto.randomUUID(), thread_id: th.id, sender_id: LIVE.user.id, body };
+  liveRun(async () => {
+    const { error } = await LIVE.sb.from('messages').insert(row);
+    if (error) return toast(t('live.saveFailed'));
+    if (!th.msgs.some(m => m.id === row.id)) th.msgs.push({ ...row, created_at: new Date().toISOString(), read_at: null });
+    liveSortThreads(); i.value = ''; render(); toast(t('live.msg.sent'));
+  });
+}
+// new messages from the other side arrive without reloading (Realtime applies the same RLS)
+function liveListen() {
+  if (LIVE.rt || !LIVE.sb.channel) return;
+  try {
+    LIVE.rt = LIVE.sb.channel('messages').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, async ({ new: m }) => {
+      if (!m || liveMine(m)) return;
+      const th = LIVE.threads.find(x => x.id === m.thread_id);
+      if (th) { if (!th.msgs.some(x => x.id === m.id)) th.msgs.push(m); liveSortThreads() } else await liveLoadMsgs();
+      if (S.view === 'msg') liveRerender(); else renderNav();
+      toast(t('live.msg.new'));
+    }).subscribe();
+  } catch (e) { /* no realtime: messages appear on the next visit */ }
 }

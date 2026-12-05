@@ -304,6 +304,65 @@ do $$ begin
 end $$;
 reset role;
 
+-- ======================================================== tuition & billing
+-- the office sets up the Kim children and Daniel Park, records a payment and an extra charge
+select set_config('request.jwt.claims', json_build_object('sub', '55555555-5555-4555-8555-555555555555')::text, true) as _ \gset
+set local role authenticated;
+insert into public.billing_settings (school_year, cfg) values (2026, '{"dueDay": 7}');
+insert into public.tuition_accounts (student_id, school_year, plan, schedule) values
+  ('a0000000-0000-4000-8000-000000000001', 2026, 'I', 'm10'),
+  ('a0000000-0000-4000-8000-000000000002', 2026, 'I', 'm10'),
+  ('a0000000-0000-4000-8000-000000000003', 2026, 'I', 'year');
+insert into public.payments (student_id, school_year, paid_on, amount, method) values
+  ('a0000000-0000-4000-8000-000000000001', 2026, '2026-08-07', 984.21, 'draft'),
+  ('a0000000-0000-4000-8000-000000000003', 2026, '2026-08-01', 9350.02, 'check');
+insert into public.tuition_charges (student_id, school_year, kind, charged_on, amount, note) values
+  ('a0000000-0000-4000-8000-000000000002', 2026, 'ec', '2026-09-10', 15, '2 hours');
+update public.tuition_accounts set discounts = '[{"kind":"pct","value":10,"note":"Scholarship"}]' where student_id = 'a0000000-0000-4000-8000-000000000003';
+do $$ begin
+  assert (select created_by from public.payments where amount = 984.21) = '55555555-5555-4555-8555-555555555555', 'payment records who entered it';
+  assert tst.err($q$insert into public.payments (student_id, school_year, paid_on, amount, method) values ('a0000000-0000-4000-8000-000000000001', 2026, '2026-09-07', 0, 'draft')$q$) = '23514', 'payment amount is positive';
+  assert tst.err($q$insert into public.tuition_accounts (student_id, school_year, plan, schedule) values ('a0000000-0000-4000-8000-000000000001', 2027, 'IV', 'm10')$q$) = '23514', 'plan is I, II or III';
+  assert tst.err($q$insert into public.tuition_charges (student_id, school_year, kind, charged_on, amount) values ('a0000000-0000-4000-8000-000000000001', 2026, 'pizza', '2026-09-01', 5)$q$) = '23514', 'charge kind is a preset';
+end $$;
+reset role;
+-- a parent reads only their own children's billing and cannot change it
+select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.tuition_accounts) = 2, 'parent: both children''s accounts';
+  assert (select count(*) from public.payments) = 1, 'parent: only their payments';
+  assert (select count(*) from public.tuition_charges) = 1, 'parent: their child''s extra charge';
+  assert (select count(*) from public.billing_settings) = 1, 'parent: reads the rate table';
+  assert tst.err($q$insert into public.payments (student_id, school_year, paid_on, amount, method) values ('a0000000-0000-4000-8000-000000000001', 2026, '2026-09-07', 5000, 'cash')$q$) = '42501', 'parent: cannot record a payment';
+  assert tst.n($q$update public.tuition_accounts set plan = 'III'$q$) = 0, 'parent: cannot change the plan';
+  assert tst.n($q$delete from public.tuition_charges$q$) = 0, 'parent: cannot delete a charge';
+  assert tst.n($q$update public.billing_settings set cfg = '{}'$q$) = 0, 'parent: cannot change rates';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '22222222-2222-4222-8222-222222222222')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.tuition_accounts) = 1 and (select discounts->0->>'note' from public.tuition_accounts) = 'Scholarship', 'other parent: only Daniel, with his discount';
+  assert (select sum(amount) from public.payments) = 9350.02, 'other parent: only Daniel''s payment';
+  assert not exists (select 1 from public.tuition_charges), 'other parent: no charges of other children';
+end $$;
+reset role;
+-- teachers see no billing at all
+select set_config('request.jwt.claims', json_build_object('sub', '44444444-4444-4444-8444-444444444444')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.tuition_accounts) and not exists (select 1 from public.payments) and not exists (select 1 from public.tuition_charges), 'teacher: no billing';
+  assert tst.n($q$update public.billing_settings set cfg = '{}'$q$) = 0, 'teacher: cannot change rates';
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  assert tst.err('select * from public.payments') = '42501', 'anon: no payments';
+  assert tst.err('select * from public.billing_settings') = '42501', 'anon: no rate table';
+end $$;
+reset role;
+
 -- every public table has RLS on
 do $$ begin
   assert not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity), 'every public table has RLS enabled';

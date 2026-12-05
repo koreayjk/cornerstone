@@ -752,5 +752,19 @@
   "brand.office": "Office Portal",
   "live.published": "Published. Families see it in the portal now.",
   "live.confirmDeleteAnn": "Delete the notice “{title}”? Families will no longer see it.",
-  "live.deletedAnn": "Notice deleted."
+  "live.deletedAnn": "Notice deleted.",
+  "live.fin.unset": "Not set up for billing ({n})",
+  "live.fin.unsetSub": "Choose each student's plan and schedule once; charges and balances then follow on their own.",
+  "live.fin.confirmDel": "Delete this entry? The balance is recalculated.",
+  "live.fin.deleted": "Deleted",
+  "live.fin.none": "No tuition account yet. The school office sets it up at enrollment.",
+  "live.fin.installment": "Installment",
+  "live.fin.schedule": "Payment schedule",
+  "live.fin.noPay": "No payments recorded yet.",
+  "live.fin.owed": "Balance due",
+  "live.fin.owedSub": "Due now for all your children",
+  "live.fin.upToDate": "Up to date",
+  "live.fin.next": "Next payment",
+  "live.fin.creditSub": "Paid ahead",
+  "live.fin.parentNote": "Monthly drafts are taken on day {day}. Payments are applied to the oldest charge first. Questions: the school office, office@bvcca.com."
 }

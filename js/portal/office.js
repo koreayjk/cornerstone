@@ -125,7 +125,7 @@ function finChargeForm(s) {
 <label>${esc(t('fin.date'))}<input name="date" type="date" required value="${finToday()}"></label>
 <label class="wide">${esc(t('fin.memo'))}<input name="note" maxlength="80"></label>
 <div class="btns"><button class="sbtn pri">${esc(t('fin.save'))}</button><button type="button" class="sbtn" onclick="finClose()">${esc(t('fin.cancel'))}</button></div>
-${(s.extras || []).length ? `<div class="hist"><b>${esc(t('fin.extras'))}</b>${s.extras.map(x => `<span>${esc(fmt.day(x.date))} · ${esc(t('fin.x.' + x.kind))} · ${money(x.amount)}${x.note ? ' · ' + esc(x.note) : ''}<button type="button" class="link" onclick="finDelCharge('${s.id}',${x.id})" aria-label="${esc(t('fin.delete'))}">×</button></span>`).join('')}</div>` : ''}
+${(s.extras || []).length ? `<div class="hist"><b>${esc(t('fin.extras'))}</b>${s.extras.map(x => `<span>${esc(fmt.day(x.date))} · ${esc(t('fin.x.' + x.kind))} · ${money(x.amount)}${x.note ? ' · ' + esc(x.note) : ''}<button type="button" class="link" onclick="finDelCharge('${s.id}','${x.id}')" aria-label="${esc(t('fin.delete'))}">×</button></span>`).join('')}</div>` : ''}
 <p class="fin-note">${esc(t('fin.chargeNote', { ec: money(S.cfg.ecRate), late: money(S.cfg.lateFee), nsf: money(S.cfg.nsf), sat: money(S.cfg.satSchool), det: money(S.cfg.detention) }))}</p></form></td></tr>`;
 }
 // presets fill the amount (extended care: hours × hourly rate); the office can still change it
@@ -134,13 +134,14 @@ function finChargeCalc(form) {
   if (document.activeElement !== form.amount) { const a = extraAmount(kind, parseFloat(form.qty.value)); if (a) form.amount.value = a.toFixed(2) }
 }
 function finSaveCharge(e, id) {
+  if (S.role === 'live') return liveFinSaveCharge(e, id);
   e.preventDefault(); const f = new FormData(e.target), s = S.fin.students.find(x => x.id === id), amount = cents(parseFloat(f.get('amount')));
   if (!(amount > 0)) return;
   const kind = f.get('kind'), qty = parseFloat(f.get('qty'));
   s.extras.push({ id: Date.now(), kind, date: f.get('date'), amount, note: String(f.get('note') || '').trim() || (kind === 'ec' ? t('fin.hoursN', { n: qty }) : '') });
   S.fin.charging = null; toast(t('fin.saved')); render();
 }
-function finDelCharge(id, xid) { const s = S.fin.students.find(x => x.id === id); s.extras = s.extras.filter(x => x.id !== xid); render() }
+function finDelCharge(id, xid) { if (S.role === 'live') return liveFinDelCharge(xid); const s = S.fin.students.find(x => x.id === id); s.extras = s.extras.filter(x => String(x.id) !== String(xid)); render() }
 
 // ---------- family statement (printable) ----------
 function openStatement(family) {
@@ -160,11 +161,11 @@ function openStatement(family) {
   document.getElementById('doc').innerHTML = `<div class="doc-actions"><button onclick="closeModal()">${esc(t('docm.close'))}</button><button class="pri" onclick="window.print()">${esc(t('docm.print'))}</button></div>
 <div lang="en"><div class="lh"><svg viewBox="0 0 44 52"><use href="#crest"/></svg><div><b>Brazos Valley Cornerstone Christian Academy</b><small>3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200</small></div></div>
 <p style="text-align:right">Statement date: ${esc(new Date(asOf + 'T12:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }))}</p>
-<h2>TUITION STATEMENT</h2><p><b>${esc(g.name)}</b> · ${esc(family)} family</p>
+<h2>TUITION STATEMENT</h2><p><b>${esc(g.name)}</b>${S.role === 'live' ? '' : ` · ${esc(family)} family`}</p>
 ${accts.map(sec).join('')}
 <p style="font-size:15px;margin-top:18px"><b>${owed ? `Total balance due: ${usd(owed)}` : credit ? `Total credit: ${usd(credit)}` : 'All accounts are up to date.'}</b></p>
 <p class="doc-foot">Monthly drafts are taken on the ${S.cfg.dueDay}th. Questions: office@bvcca.com · (979) 694-8200. Office hours Monday–Friday, 7:30 AM–3:30 PM.</p>
-<p style="margin-top:30px;font-size:11px;color:#777;text-align:center">Demo statement — sample data only.</p></div>`;
+${S.role === 'live' ? '' : '<p style="margin-top:30px;font-size:11px;color:#777;text-align:center">Demo statement — sample data only.</p>'}</div>`;
   openModal();
 }
 
@@ -182,7 +183,7 @@ async function openReminders(families) {
   }
   document.getElementById('doc').innerHTML = `<div class="doc-actions"><button onclick="closeModal()">${esc(t('docm.close'))}</button></div>
 <div class="rem"><h2>${esc(t('fin.remTitle', { n: items.length }))}</h2><p class="doc-foot">${esc(t('fin.remSub'))}</p>
-${items.map((x, i) => `<div class="rem-i"><div class="rem-h"><b>${esc(x.g.name)}</b><span>${esc(x.g.email)} · ${esc(x.g.phone)} · ${esc(x.L.toUpperCase())}</span></div>
+${items.map((x, i) => `<div class="rem-i"><div class="rem-h"><b>${esc(x.g.name)}</b><span>${[x.g.email, x.g.phone, x.L.toUpperCase()].filter(Boolean).map(esc).join(' · ')}</span></div>
 <p class="rem-s">${esc(x.subject)}</p>${x.email.map(l => `<p>${esc(l)}</p>`).join('')}
 <p class="rem-sms"><b>${esc(t('fin.remText'))}</b> ${esc(x.sms)}</p>
 <div class="btns"><a class="sbtn pri" href="mailto:${esc(x.g.email)}?subject=${encodeURIComponent(x.subject)}&body=${encodeURIComponent(x.email.join('\n\n'))}">${esc(t('fin.remEmail'))}</a><button class="sbtn" onclick="navigator.clipboard && navigator.clipboard.writeText(${esc(JSON.stringify(x.sms))}).then(() => toast(t('fin.copied')))">${esc(t('fin.remCopy'))}</button></div></div>`).join('')}</div>`;
@@ -216,9 +217,10 @@ function saveSettings(e) {
   ['sib2', 'sib3', 'preYear', 'preSem'].forEach(k => { C[k] = Math.min(100, n(k)) });
   ['lateFee', 'nsf', 'ecRate', 'satSchool', 'detention'].forEach(k => { C[k] = cents(n(k)) });
   C.lateGrace = Math.round(n('lateGrace')); C.autoLate = !!f.get('autoLate');
+  if (S.role === 'live') return liveFinSaveCfg('set.saved');
   toast(t('set.saved')); render();
 }
-function resetSettings() { S.cfg = JSON.parse(JSON.stringify(CFG_DEFAULT)); toast(t('set.resetDone')); render() }
+function resetSettings() { S.cfg = JSON.parse(JSON.stringify(CFG_DEFAULT)); if (S.role === 'live') return liveFinSaveCfg('set.resetDone'); toast(t('set.resetDone')); render() }
 
 A.students = studentsView;
 A.settings = settingsView;

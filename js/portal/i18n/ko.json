@@ -747,5 +747,19 @@
   "brand.office": "행정 포털",
   "live.published": "게시했습니다. 학부모 포털에 바로 나타납니다.",
   "live.confirmDeleteAnn": "“{title}” 공지를 삭제할까요? 학부모에게 더 이상 보이지 않습니다.",
-  "live.deletedAnn": "공지를 삭제했습니다."
+  "live.deletedAnn": "공지를 삭제했습니다.",
+  "live.fin.unset": "수업료 미설정 ({n}명)",
+  "live.fin.unsetSub": "학생마다 플랜과 납부 방식을 한 번만 정하면 청구액과 잔액은 자동으로 계산됩니다.",
+  "live.fin.confirmDel": "이 내역을 삭제할까요? 잔액이 다시 계산됩니다.",
+  "live.fin.deleted": "삭제했습니다",
+  "live.fin.none": "아직 수업료 계정이 없습니다. 등록 시 학교 사무실에서 설정합니다.",
+  "live.fin.installment": "회차 금액",
+  "live.fin.schedule": "납부 일정",
+  "live.fin.noPay": "아직 기록된 납부가 없습니다.",
+  "live.fin.owed": "미납 잔액",
+  "live.fin.owedSub": "자녀 전체 기준, 지금 납부할 금액",
+  "live.fin.upToDate": "납부 완료 상태",
+  "live.fin.next": "다음 납부",
+  "live.fin.creditSub": "선납액",
+  "live.fin.parentNote": "월 자동이체는 매월 {day}일에 출금됩니다. 납부금은 가장 오래된 청구부터 차감됩니다. 문의: 학교 사무실, office@bvcca.com"
 }

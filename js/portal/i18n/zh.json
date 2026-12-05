@@ -747,5 +747,19 @@
   "brand.office": "办公室门户",
   "live.published": "已发布。家长现在即可在门户中看到。",
   "live.confirmDeleteAnn": "要删除通知“{title}”吗？家长将无法再看到它。",
-  "live.deletedAnn": "通知已删除。"
+  "live.deletedAnn": "通知已删除。",
+  "live.fin.unset": "尚未设置学费（{n}）",
+  "live.fin.unsetSub": "为每位学生设置一次方案和缴费方式，之后费用和余额会自动计算。",
+  "live.fin.confirmDel": "删除这条记录？余额将重新计算。",
+  "live.fin.deleted": "已删除",
+  "live.fin.none": "尚无学费账户。学校办公室会在注册时设置。",
+  "live.fin.installment": "每期金额",
+  "live.fin.schedule": "缴费日程",
+  "live.fin.noPay": "尚无缴费记录。",
+  "live.fin.owed": "应付余额",
+  "live.fin.owedSub": "所有子女目前应付",
+  "live.fin.upToDate": "已结清",
+  "live.fin.next": "下次缴费",
+  "live.fin.creditSub": "预付金额",
+  "live.fin.parentNote": "每月自动扣款日为 {day} 日。付款优先抵扣最早的费用。如有疑问：学校办公室 office@bvcca.com。"
 }

@@ -476,3 +476,106 @@ test('the office issues a PDF from the record and rejects with a reason', async 
   await expect(page.locator('.box').first()).toContainText('No open requests');
   expect(problems).toEqual([]);
 });
+
+// tuition & billing
+const FAMILY = () => ({
+  students: [{ ...KID, student_code: 'DEMO-1' }, { ...KID, id: 's-2', first_name: 'Little', grade: 4, student_code: 'DEMO-2' }],
+  tuition_accounts: [{ student_id: 's-1', school_year: 2026, plan: 'I', classes: 1, schedule: 'm10', starts_on: null, sibling_discount: true, discounts: [] },
+    { student_id: 's-2', school_year: 2026, plan: 'I', classes: 1, schedule: 'm10', starts_on: null, sibling_discount: true, discounts: [] }],
+  // the older child is paid through November (registration + Aug–Nov); the younger one has paid nothing
+  payments: [{ id: 'p-1', student_id: 's-1', school_year: 2026, paid_on: '2026-06-20', amount: 350, method: 'check', note: null },
+    { id: 'p-2', student_id: 's-1', school_year: 2026, paid_on: '2026-11-07', amount: 3936.84, method: 'draft', note: 'Aug–Nov' }],
+  tuition_charges: [], billing_settings: []
+});
+const asOf = page => page.evaluate(() => { S.fin.asOf = '2026-12-05'; render() });
+
+test('the office keeps tuition: setup, payments, charges, import and settings', async ({ page }, info) => {
+  const tables = FAMILY();
+  tables.students.push({ ...KID, id: 's-3', first_name: 'New', grade: 2, student_code: 'DEMO-3', entered_on: '2026-10-01' });
+  const accounts = [{ id: 'u-p', role: 'parent', full_name: 'The Lee Family', email: 'lee@example.com', lang: 'ko', invited_at: '2026-11-01', last_sign_in_at: '2026-11-02', students: ['s-1', 's-2'] }];
+  const writes = await mockSupabase(page, { tables, accounts });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('fin'));
+  await asOf(page);
+  await expect(page.locator('#ptitle')).toHaveText('Tuition & billing');
+  await expect(page.locator('.box').first()).toContainText('Not set up for billing (1)');
+  const older = page.locator('.fin-t tr', { hasText: 'DEMO-1' }), younger = page.locator('.fin-t tr', { hasText: 'DEMO-2' });
+  await expect(older).toContainText('The Lee Family');
+  await expect(younger).toContainText('Sibling 25%');        // the second child of the family
+  await expect(younger).toContainText('$3,216.12');          // $350 + 4 × ($955.37 × 75%)
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+
+  // a payment
+  await younger.getByRole('button', { name: 'Record payment' }).click();
+  await page.fill('.fin-form input[name=amount]', '716.53');
+  await page.locator('.fin-form').getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('#toast')).toContainText('Saved');
+  expect(writes.find(w => w.table === 'payments' && w.m === 'POST').body).toMatchObject({ student_id: 's-2', school_year: 2026, amount: 716.53, method: 'draft' });
+  await expect(younger).toContainText('$2,499.59');
+
+  // a student who joined in October is set up once and billed from that month
+  await page.locator('.acct', { hasText: 'DEMO-3' }).getByRole('button', { name: 'Setup' }).click();
+  await page.selectOption('.fin-form select[name=schedule]', 'm12');
+  await page.locator('.fin-form').getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => writes.some(w => w.table === 'tuition_accounts')).toBe(true);
+  expect(writes.find(w => w.table === 'tuition_accounts' && w.m === 'POST').body).toMatchObject({ student_id: 's-3', school_year: 2026, plan: 'I', schedule: 'm12', starts_on: '2026-10-01', sibling_discount: true });
+  await expect(page.locator('.fin-t tr', { hasText: 'DEMO-3' })).toBeVisible();
+  await expect(page.getByText('Not set up for billing')).toHaveCount(0);
+
+  // an extra charge (extended care, one hour by default)
+  await older.getByRole('button', { name: 'Add charge' }).click();
+  await page.locator('.fin-form').getByRole('button', { name: 'Save' }).click();
+  await expect.poll(() => writes.some(w => w.table === 'tuition_charges')).toBe(true);
+  expect(writes.find(w => w.table === 'tuition_charges' && w.m === 'POST').body).toMatchObject({ student_id: 's-1', kind: 'ec', amount: 7.5 });
+
+  // a payment entered by mistake is deleted
+  await older.getByRole('button', { name: 'Record payment' }).click();
+  page.once('dialog', d => d.accept());
+  await page.locator('.hist span', { hasText: 'Aug–Nov' }).getByRole('button').click();
+  await expect.poll(() => writes.some(w => w.table === 'payments' && w.m === 'DELETE')).toBe(true);
+  expect(writes.find(w => w.table === 'payments' && w.m === 'DELETE').id).toBe('p-2');
+
+  // bank file import: student codes, unknown codes skipped
+  await page.locator('.fin-tools input[type=file]').setInputFiles({ name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from('payment_date,student_id,amount,method\r\n2026-12-01,DEMO-2,100,check\r\n2026-12-01,NOPE,5,cash\r\n') });
+  await expect(page.locator('#toast')).toContainText('Imported 1 payments (1 skipped)');
+  expect(writes.filter(w => w.table === 'payments' && w.m === 'POST').at(-1).body).toEqual([{ student_id: 's-2', school_year: 2026, paid_on: '2026-12-01', amount: 100, method: 'check', note: null }]);
+
+  // settings are one row per school year
+  await page.evaluate(() => go('settings'));
+  await page.fill('input[name=dueDay]', '10');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.locator('#toast')).toContainText('Settings saved');
+  const cfg = writes.find(w => w.table === 'billing_settings');
+  expect(cfg.body.school_year).toBe(2026);
+  expect(cfg.body.cfg.dueDay).toBe(10);
+  expect(cfg.body.cfg.rates.I['6-12'].m10).toBe(984.21);
+  expect(problems).toEqual([]);
+});
+
+test('a parent sees each child’s balance and payments', async ({ page }, info) => {
+  const tables = FAMILY();
+  tables.tuition_charges.push({ id: 'x-1', student_id: 's-2', school_year: 2026, kind: 'ec', charged_on: '2026-09-10', amount: 15, note: '2 hours' });
+  tables.billing_settings.push({ school_year: 2026, cfg: { dueDay: 7 } });
+  await mockSupabase(page, { role: 'parent', tables });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page, 'lee.family@example.com');
+  await page.evaluate(() => go('fin'));
+  await asOf(page);
+  await expect(page.locator('#ptitle')).toHaveText('Tuition & billing');
+  await expect(page.locator('.live-fin-kpi .kpi').first()).toContainText('$3,231.12');   // the younger child's $3,216.12 + $15 extended care
+  const older = page.locator('.live-fin', { hasText: 'Demo Student' }), younger = page.locator('.live-fin', { hasText: 'Little Student' });
+  await expect(older).toContainText('Next: $984.21 on');
+  await expect(older).toContainText('Aug–Nov');
+  await expect(younger).toContainText('Sibling 25%');
+  await expect(younger).toContainText('Extended care');
+  await expect(page.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.getByRole('button', { name: 'Statement' }).click();
+  await expect(page.locator('#doc')).toContainText('TUITION STATEMENT');
+  await expect(page.locator('#doc')).toContainText('Total balance due: $3,231.12');
+  await expect(page.locator('#doc')).not.toContainText('Demo statement');
+  expect(problems).toEqual([]);
+});

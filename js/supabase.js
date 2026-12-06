@@ -7,9 +7,9 @@ window.CCA_SUPABASE = {
   url: 'https://ypownocwwezwgulhlyny.supabase.co',
   anonKey: 'sb_publishable_gpLAsFSsErIodS4CkKgqPQ_1nQk7tFL',  // publishable key (public by design)
   // Cloudflare Turnstile site key for the online application (public by design; its secret lives in
-  // the submit-application Edge Function's secrets). 1x00000000000000000000AA is Cloudflare's test key:
-  // it always passes, so replace it with the school's own key to actually stop bots.
-  turnstileSiteKey: '1x00000000000000000000AA'
+  // the submit-application Edge Function's secrets as TURNSTILE_SECRET). Widget "Cornerstone application",
+  // hostname koreayjk.github.io (add the school's domain to the widget at launch).
+  turnstileSiteKey: '0x4AAAAAAGhx3WOJR1_snu6F'
 };
 
 let supabasePromise = null;

@@ -23,50 +23,79 @@ function crestPng() {
 }
 
 async function buildDocPdf(c) {
-  const { PDFDocument, StandardFonts, rgb } = await loadPdfLib();
+  const { PDFDocument, StandardFonts, rgb, degrees } = await loadPdfLib();
   const doc = await PDFDocument.create();
   doc.setTitle(`${c.type} — ${c.ref}`); doc.setAuthor(c.school); doc.setSubject(c.type);
-  doc.setCreator('Cornerstone Family Portal (demo)'); doc.setCreationDate(new Date());
-  const page = doc.addPage([612, 792]); // US Letter
+  doc.setCreator('Cornerstone Family Portal'); doc.setCreationDate(new Date());
   const F = {
     serif: await doc.embedFont(StandardFonts.TimesRoman), serifB: await doc.embedFont(StandardFonts.TimesRomanBold),
     serifI: await doc.embedFont(StandardFonts.TimesRomanItalic),
     sans: await doc.embedFont(StandardFonts.Helvetica), sansB: await doc.embedFont(StandardFonts.HelveticaBold)
   };
-  const ink = rgb(0.11, 0.11, 0.12), muted = rgb(0.43, 0.43, 0.45), navy = rgb(0.04, 0.04, 0.05), gold = rgb(201 / 255, 161 / 255, 59 / 255);
-  const L = 72, R = 612 - 72, W = R - L;
-  let y = 792 - 64;
-
-  // letterhead
+  const ink = rgb(0.11, 0.11, 0.12), muted = rgb(0.47, 0.47, 0.5), navy = rgb(0.04, 0.04, 0.05),
+    gold = rgb(201 / 255, 161 / 255, 59 / 255), goldInk = rgb(138 / 255, 106 / 255, 31 / 255), hair = rgb(0.9, 0.88, 0.84);
+  const PW = 612, PH = 792, L = 76, R = PW - 76, W = R - L, MID = PW / 2, FOOT = 90;
   const crest = await doc.embedPng(await crestPng());
-  page.drawImage(crest, { x: L, y: y - 40, width: 40 * CREST_RATIO, height: 40 });
-  page.drawText(c.school, { x: L + 46, y: y - 16, size: 13, font: F.sansB, color: navy });
-  page.drawText(c.address, { x: L + 46, y: y - 31, size: 8.5, font: F.sans, color: muted });
-  y -= 54;
-  page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 1.5, color: gold });
+  let page, y;
 
-  // date and reference, right-aligned
-  y -= 34;
-  const right = (text, size, font, color) => page.drawText(text, { x: R - font.widthOfTextAtSize(text, size), y, size, font, color });
-  right(c.date, 11, F.serif, ink); y -= 14;
-  right(`Ref. ${c.ref}`, 9, F.sans, muted);
+  // letter-spaced text (small caps labels, the title) and centred text
+  const spacedW = (text, size, font, sp) => [...text].reduce((w, ch) => w + font.widthOfTextAtSize(ch, size) + sp, -sp);
+  const spaced = (text, x, size, font, color, sp) => { [...text].forEach(ch => { page.drawText(ch, { x, y, size, font, color }); x += font.widthOfTextAtSize(ch, size) + sp }) };
+  const centred = (text, size, font, color, sp = 0) => spaced(text, MID - spacedW(text, size, font, sp) / 2, size, font, color, sp);
 
-  if (c.unofficial) { const u = 'FOR FAMILY REFERENCE · NOT A CERTIFIED RECORD'; page.drawText(u, { x: L, y: y + 14, size: 8, font: F.sansB, color: gold }) }
-  // title
-  y -= 42;
-  const tw = F.sansB.widthOfTextAtSize(c.title, 15);
-  page.drawText(c.title, { x: L + (W - tw) / 2, y, size: 15, font: F.sansB, color: navy });
+  // every page: a double frame (ink outside, gold inside), a faint crest and the footer
+  function newPage() {
+    page = doc.addPage([PW, PH]);
+    page.drawRectangle({ x: 24, y: 24, width: PW - 48, height: PH - 48, borderColor: navy, borderWidth: 0.8 });
+    page.drawRectangle({ x: 30, y: 30, width: PW - 60, height: PH - 60, borderColor: gold, borderWidth: 0.6 });
+    [[30, 30], [PW - 30, 30], [30, PH - 30], [PW - 30, PH - 30]].forEach(([x, yy]) =>
+      page.drawRectangle({ x, y: yy - 3.5, width: 5, height: 5, color: gold, rotate: degrees(45) }));
+    page.drawImage(crest, { x: MID - 115 * CREST_RATIO, y: 400 - 115, width: 230 * CREST_RATIO, height: 230, opacity: 0.05 });
+    page.drawLine({ start: { x: L, y: 74 }, end: { x: R, y: 74 }, thickness: 0.6, color: gold });
+    y = 60; centred(`${c.address} · office@bvcca.com`, 7.5, F.sans, muted, 0.4);
+    y = 47; centred(c.demo, 7, F.sans, muted, 0.3);
+    y = PH - 70;
+  }
+  const need = h => { if (y - h < FOOT) { newPage(); y -= 10 } };
+  newPage();
+
+  // letterhead: crest, the school's name between two small-caps lines, an ornament rule
+  page.drawImage(crest, { x: MID - 21 * CREST_RATIO, y: y - 42, width: 42 * CREST_RATIO, height: 42 });
+  const [pre, name] = /^Brazos Valley\s/.test(c.school) ? ['BRAZOS VALLEY', c.school.slice(14)] : ['', c.school];
+  y -= 58; if (pre) centred(pre, 7.5, F.sansB, goldInk, 2.4);
+  y -= 23; centred(name, 21, F.serif, navy, 0.15);
+  y -= 15; centred('EST. 2002 · BRYAN, TEXAS', 6.5, F.sans, muted, 1.8);
+  y -= 16;
+  page.drawLine({ start: { x: MID - 100, y }, end: { x: MID - 9, y }, thickness: 0.6, color: gold });
+  page.drawLine({ start: { x: MID + 9, y }, end: { x: MID + 100, y }, thickness: 0.6, color: gold });
+  page.drawRectangle({ x: MID, y: y - 3.2, width: 4.5, height: 4.5, color: gold, rotate: degrees(45) });
+
+  // title and the issuing office
+  y -= 38; centred(c.title, c.title.length > 26 ? 15 : 17, F.serif, navy, c.title.length > 26 ? 2.4 : 3.2);
+  y -= 16; centred('OFFICE OF THE REGISTRAR', 6.5, F.sans, muted, 2.2);
+
+  // date and reference between two hairlines
+  y -= 22; page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.5, color: hair });
+  y -= 15;
+  spaced('DATE', L, 6.3, F.sans, muted, 1.6);
+  page.drawText(c.date, { x: L + spacedW('DATE', 6.3, F.sans, 1.6) + 9, y, size: 10.5, font: F.serif, color: ink });
+  const refW = F.serif.widthOfTextAtSize(c.ref, 10.5);
+  page.drawText(c.ref, { x: R - refW, y, size: 10.5, font: F.serif, color: ink });
+  spaced('REFERENCE', R - refW - 9 - spacedW('REFERENCE', 6.3, F.sans, 1.6), 6.3, F.sans, muted, 1.6);
+  y -= 10; page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.5, color: hair });
+  if (c.unofficial) { y -= 20; centred('FOR FAMILY REFERENCE · NOT A CERTIFIED RECORD', 7, F.sansB, goldInk, 1.4) }
 
   // paragraphs: runs of {t, b} wrapped to the text width, bold where marked
-  const size = 11.5, lead = 18;
-  const paragraph = runs => {
+  const paragraph = (runs, small) => {
+    const size = small ? 9.5 : 11.5, lead = small ? 14 : 18, col = small ? muted : ink;
     const words = [];
     runs.forEach(r => r.t.split(/(\s+)/).forEach(w => { if (w) words.push({ w, f: r.b ? F.serifB : F.serif }) }));
     let line = [], width = 0;
     const flush = () => {
+      need(lead);
       let x = L;
       while (line.length && /^\s+$/.test(line[line.length - 1].w)) line.pop();
-      line.forEach(p => { page.drawText(p.w, { x, y, size, font: p.f, color: ink }); x += p.f.widthOfTextAtSize(p.w, size) });
+      line.forEach(p => { page.drawText(p.w, { x, y, size, font: p.f, color: col }); x += p.f.widthOfTextAtSize(p.w, size) });
       y -= lead; line = []; width = 0;
     };
     words.forEach(p => {
@@ -77,46 +106,58 @@ async function buildDocPdf(c) {
       line.push(p); width += ww;
     });
     if (line.length) flush();
-    y -= 8;
+    y -= small ? 5 : 8;
   };
-  y -= 40;
+  y -= 30;
   paragraph([{ t: c.salutation }]);
   c.body.forEach(paragraph);
   if (c.table) {                                   // grades table (report card / transcript)
     const tb = c.table, xs = [L]; tb.widths.forEach(w => xs.push(xs[xs.length - 1] + w * W));
-    const cell = (txt, i, font, color) => {
+    const cell = (txt, i, font, color, sz = 9.5) => {
       let t = String(txt); const max = xs[i + 1] - xs[i] - 8;
-      while (font.widthOfTextAtSize(t, 9.5) > max && t.length > 3) t = t.slice(0, -2) + '…';
-      page.drawText(t, { x: xs[i] + 4, y, size: 9.5, font, color });
+      while (font.widthOfTextAtSize(t, sz) > max && t.length > 3) t = t.slice(0, -2) + '…';
+      page.drawText(t, { x: xs[i] + 4, y, size: sz, font, color });
     };
-    y -= 2;
-    tb.cols.forEach((h, i) => cell(h.toUpperCase(), i, F.sansB, muted)); y -= 6;
-    page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.8, color: gold }); y -= 14;
-    tb.rows.forEach(r => { r.forEach((v, i) => cell(v, i, i === r.length - 1 ? F.sansB : F.sans, ink)); y -= 6; page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.4, color: rgb(0.85, 0.85, 0.85) }); y -= 13 });
+    const head = () => { tb.cols.forEach((h, i) => cell(h.toUpperCase(), i, F.sansB, muted, 7.5)); y -= 7; page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.8, color: gold }); y -= 14 };
+    need(40); y -= 2; head();
+    tb.rows.forEach(r => {
+      if (y - 19 < FOOT) { newPage(); y -= 10; head() }
+      r.forEach((v, i) => cell(v, i, i === r.length - 1 ? F.sansB : F.sans, ink)); y -= 6;
+      page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.4, color: hair }); y -= 13;
+    });
     y -= 4;
-    tb.foot.forEach(f => paragraph([{ t: f }]));
+    tb.foot.forEach(f => paragraph([{ t: f }], true));
+    y -= 6;
   }
   paragraph([{ t: c.closing }]);
 
-  // signature and seal
-  y -= 18;
-  page.drawText('Sincerely,', { x: L, y, size, font: F.serif, color: ink });
-  const sigY = y - 40;
-  page.drawText(c.signer, { x: L, y: sigY, size: 22, font: F.serifI, color: navy });
-  page.drawLine({ start: { x: L, y: sigY - 10 }, end: { x: L + 250, y: sigY - 10 }, thickness: 0.6, color: rgb(0.8, 0.8, 0.8) });
-  page.drawText(c.signerLine, { x: L, y: sigY - 24, size: 8.5, font: F.sans, color: muted });
-  const cx = R - 52, cy = sigY + 10;
-  if (!c.unofficial) {
-  page.drawCircle({ x: cx, y: cy, size: 46, borderColor: gold, borderWidth: 1.5 });
-  page.drawImage(crest, { x: cx - 12 * CREST_RATIO, y: cy + 6, width: 24 * CREST_RATIO, height: 24 });
-  [['OFFICIAL SEAL', 6.5, cy - 8], ['CORNERSTONE', 6.5, cy - 17], ['· 2002 ·', 6.5, cy - 26]].forEach(([s, z, yy]) =>
-    page.drawText(s, { x: cx - F.sansB.widthOfTextAtSize(s, z) / 2, y: yy, size: z, font: F.sansB, color: gold }));
-  }
-
-  // demo notice
-  const dw = F.sans.widthOfTextAtSize(c.demo, 8);
-  page.drawText(c.demo, { x: (612 - dw) / 2, y: 48, size: 8, font: F.sans, color: muted });
+  // signature (left) and the seal (right)
+  need(72);
+  y -= 8;
+  page.drawText('Sincerely,', { x: L, y, size: 11.5, font: F.serif, color: ink });
+  const sigY = y - 34;
+  page.drawText(c.signer, { x: L, y: sigY, size: 21, font: F.serifI, color: navy });
+  page.drawLine({ start: { x: L, y: sigY - 10 }, end: { x: L + 240, y: sigY - 10 }, thickness: 0.6, color: rgb(0.74, 0.72, 0.66) });
+  y = sigY - 23; spaced(c.signerLine, L, 7.3, F.sans, muted, 0.35);
+  if (!c.unofficial) drawSeal(R - 52, sigY + 14);
   return doc.save();
+
+  // the embossed seal: double rim, the school's name around it, the crest in the middle
+  function drawSeal(cx, cy) {
+    page.drawCircle({ x: cx, y: cy, size: 46, borderColor: goldInk, borderWidth: 1.3 });
+    page.drawCircle({ x: cx, y: cy, size: 42.5, borderColor: goldInk, borderWidth: 0.5 });
+    page.drawCircle({ x: cx, y: cy, size: 28, borderColor: goldInk, borderWidth: 0.5 });
+    const rim = 'BRAZOS VALLEY • CORNERSTONE CHRISTIAN ACADEMY • ', z = 6.2, r = 32.5;
+    const ws = [...rim].map(ch => F.sansB.widthOfTextAtSize(ch, z)), gap = (2 * Math.PI * r - ws.reduce((a, b) => a + b, 0)) / rim.length;
+    let th = -Math.PI / 2 + 0.35;                           // start at the left, run clockwise over the top
+    [...rim].forEach((ch, i) => {
+      const a = th;                                         // angle from the top, clockwise
+      page.drawText(ch, { x: cx + r * Math.sin(a), y: cy + r * Math.cos(a), size: z, font: F.sansB, color: goldInk, rotate: degrees(-a * 180 / Math.PI) });
+      th += (ws[i] + gap) / r;
+    });
+    page.drawImage(crest, { x: cx - 10 * CREST_RATIO, y: cy - 1, width: 20 * CREST_RATIO, height: 20 });
+    [['OFFICIAL SEAL', cy - 10], ['· 2002 ·', cy - 18]].forEach(([tx, yy]) => { const sv = y; y = yy; spaced(tx, cx - spacedW(tx, 4.6, F.sansB, 0.9) / 2, 4.6, F.sansB, goldInk, 0.9); y = sv });
+  }
 }
 
 async function downloadDocPdf(id, btn) {

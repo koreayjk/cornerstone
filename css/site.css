@@ -453,7 +453,8 @@ footer .seal{display:block;width:72px;height:auto;border-radius:50%}
 .fm-hint{flex-basis:100%;font-size:13.5px;color:#2D6A42;margin:0}
 .fm-hint:empty{display:none}
 .fm-clear{background:none;border:0;color:#6e6e73;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:8px}
-.fm-captcha{margin:18px 0 0;max-width:420px;min-height:0}
+.fm-captcha{margin:28px 0 0;max-width:420px}
+.fm-captcha:empty{display:none}
 .inq.fm [hidden]{display:none}
 @media (max-width:640px){.fm-item{padding:16px 12px}.op{padding:8px 12px}.fm-tabs a{font-size:13.5px;padding:9px 14px}}
 .fm-h+*{clear:both}

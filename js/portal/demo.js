@@ -777,8 +777,8 @@ document.getElementById('doc').innerHTML = `
 <i class="cert-orn" aria-hidden="true"><span></span></i></header>
 <h2>${esc(c.title)}</h2><p class="cert-office">Office of the Registrar</p>
 <dl class="cert-meta"><div><dt>Date</dt><dd>${esc(c.date)}</dd></div><div><dt>Reference</dt><dd>${esc(c.ref)}</dd></div></dl>
-${c.unofficial ? '<p class="unoff">FOR FAMILY REFERENCE · NOT A CERTIFIED RECORD</p>' : ''}<p>${esc(c.salutation)}</p>${c.body.map(para).join('')}${c.table ? `<table class="doc-t"><tr>${c.table.cols.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${c.table.rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>${c.table.foot.map(f => `<p class="doc-foot">${esc(f)}</p>`).join('')}` : ''}
-<p>${esc(c.closing)}</p>
+${c.unofficial ? '<p class="unoff">FOR FAMILY REFERENCE · NOT A CERTIFIED RECORD</p>' : ''}<div class="cert-b"><p>${esc(c.salutation)}</p>${c.body.map(para).join('')}${c.table ? `<table class="doc-t"><tr>${c.table.cols.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${c.table.rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>${c.table.foot.map(f => `<p class="doc-foot">${esc(f)}</p>`).join('')}` : ''}
+<p>${esc(c.closing)}</p></div>
 <div class="sig"><div class="sig-b"><p>Sincerely,</p><div class="sig-n">${esc(c.signer)}</div><p class="sig-l">${esc(c.signerLine)}</p></div>
 ${c.unofficial ? '' : certSeal()}</div>
 <footer class="cert-f"><p>${esc(c.address)} · office@bvcca.com</p><p>${esc(c.demo)}</p></footer></div>`;

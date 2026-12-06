@@ -514,8 +514,10 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .hr-t tr.hr-detail .live-kid{margin:0}
 @media (max-width:700px){.hr-t td:nth-child(2){grid-column:1/-1}.hr-avg{min-width:0}.hr-t tr.hr-detail{display:block;padding:0}.hr-t tr.hr-detail td{padding:10px 0}}
 /* certificate: framed letterhead, registrar title, embossed seal (issued documents) */
-.doc:has(.cert){padding:0;background:#FFFEFB}
-.cert{position:relative;margin:22px;padding:54px 60px 30px;border:1px solid #1D1D1F;outline:1px solid var(--gold);outline-offset:-7px;overflow:hidden;color:#1D1D1F}
+.doc:has(.cert){padding:0;background:#FFFEFB;container-type:inline-size}
+.cert{position:relative;margin:22px;padding:54px 60px 30px;border:1px solid #1D1D1F;outline:1px solid var(--gold);outline-offset:-7px;overflow:hidden;color:#1D1D1F;display:flex;flex-direction:column;min-height:calc((100cqw - 44px) * 11 / 8.5)}
+/* the content sits a little above the middle of the page; the signature, seal and footer stay at the foot */
+.cert-b{flex:1;display:flex;flex-direction:column;justify-content:center;padding-bottom:5%}
 .cert>*{position:relative}
 .cert .cert-wm{position:absolute;left:50%;top:52%;width:300px;height:430px;transform:translate(-50%,-50%);opacity:.05;filter:grayscale(1);pointer-events:none}
 .cert-h{text-align:center;margin-bottom:30px}
@@ -542,4 +544,4 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .cert .seal{width:132px;height:132px;border:0;border-radius:0;transform:rotate(-7deg);flex:none;display:block;filter:drop-shadow(0 2px 3px rgba(90,63,12,.28))}
 .cert-f{margin-top:38px;padding-top:12px;border-top:1px solid var(--gold);text-align:center}
 .cert-f p{margin:0;font-family:var(--sans) !important;font-size:9.5px !important;letter-spacing:.08em;line-height:1.8 !important;color:#86868B}
-@media (max-width:700px){.cert{margin:10px;padding:34px 18px 20px}.cert-h b{font-size:22px}.cert h2{font-size:17px;letter-spacing:.12em}.cert-orn::before,.cert-orn::after{width:60px}.cert-meta{flex-direction:column;gap:4px}.cert .sig{flex-direction:column;align-items:flex-start;gap:20px}.cert .sig-l{min-width:0}.cert .seal{width:108px;height:108px;align-self:flex-end}}
+@media (max-width:700px){.cert{margin:10px;padding:34px 18px 20px;min-height:0}.cert-b{padding-bottom:0}.cert-h b{font-size:22px}.cert h2{font-size:17px;letter-spacing:.12em}.cert-orn::before,.cert-orn::after{width:60px}.cert-meta{flex-direction:column;gap:4px}.cert .sig{flex-direction:column;align-items:flex-start;gap:20px}.cert .sig-l{min-width:0}.cert .seal{width:108px;height:108px;align-self:flex-end}}

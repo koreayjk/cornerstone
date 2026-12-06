@@ -56,7 +56,8 @@ async function buildDocPdf(c) {
     y = 47; centred(c.demo, 7, F.sans, muted, 0.3);
     y = PH - 70;
   }
-  const need = h => { if (y - h < FOOT) { newPage(); y -= 10 } };
+  let dry = false;                                   // a dry run measures the content without drawing it
+  const need = h => { if (!dry && y - h < FOOT) { newPage(); y -= 10 } };
   newPage();
 
   // letterhead: crest, the school's name between two small-caps lines, an ornament rule
@@ -108,7 +109,8 @@ async function buildDocPdf(c) {
     if (line.length) flush();
     y -= small ? 5 : 8;
   };
-  y -= 30;
+  // the letter's content; the signature and seal sit at a fixed place at the foot of the page
+  const content = () => {
   paragraph([{ t: c.salutation }]);
   c.body.forEach(runs => paragraph(runs));
   if (c.table) {                                   // grades table (report card / transcript)
@@ -121,7 +123,7 @@ async function buildDocPdf(c) {
     const head = () => { tb.cols.forEach((h, i) => cell(h.toUpperCase(), i, F.sansB, muted, 7.5)); y -= 7; page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.8, color: gold }); y -= 14 };
     need(40); y -= 2; head();
     tb.rows.forEach(r => {
-      if (y - 19 < FOOT) { newPage(); y -= 10; head() }
+      if (!dry && y - 19 < FOOT) { newPage(); y -= 10; head() }
       r.forEach((v, i) => cell(v, i, i === r.length - 1 ? F.sansB : F.sans, ink)); y -= 6;
       page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.4, color: hair }); y -= 13;
     });
@@ -130,16 +132,26 @@ async function buildDocPdf(c) {
     y -= 6;
   }
   paragraph([{ t: c.closing }]);
+  };
+  const SIG = 214, top = y - 30, avail = top - SIG;
+  const real = page; dry = true;
+  page = { drawText() {}, drawLine() {}, drawRectangle() {}, drawImage() {} };
+  y = 1e5; content(); const h = 1e5 - y;
+  page = real; dry = false;
+  // short letters sit a little above the middle of the space between the heading and the signature
+  y = h < avail ? top - (avail - h) * 0.42 : top;
+  content();
 
-  // signature (left) and the seal (right)
-  need(72);
-  y -= 8;
+  // signature (left) and the seal (right) at the foot of the last page; a letter that runs a little long
+  // pushes them down to the footer, and one that runs longer still carries them to a new page
+  y = Math.min(SIG - 40, y - 8);
+  if (y < 168) { newPage(); y = SIG - 40 }
   page.drawText('Sincerely,', { x: L, y, size: 11.5, font: F.serif, color: ink });
   const sigY = y - 34;
   page.drawText(c.signer, { x: L, y: sigY, size: 21, font: F.serifI, color: navy });
   page.drawLine({ start: { x: L, y: sigY - 10 }, end: { x: L + 240, y: sigY - 10 }, thickness: 0.6, color: rgb(0.74, 0.72, 0.66) });
   y = sigY - 23; spaced(c.signerLine, L, 7.3, F.sans, muted, 0.35);
-  if (!c.unofficial) await drawSeal(R - 54, sigY + 4);
+  if (!c.unofficial) await drawSeal(R - 54, sigY - 4);
   return doc.save();
 
   // the school's gold foil seal (img/seal-cert.png, built by tools/seal), slightly turned like a pressed seal

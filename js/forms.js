@@ -175,11 +175,14 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
   return `<fieldset class="fm-sec" data-sec="${si}"${when}>${head}${s.calc ? `<div class="fm-calc"><button type="button" class="btn o" data-calc="1">${esc(tt('fm.calc'))}</button><small>${esc(tt('fm.calcNote'))}</small><p class="fm-hint" id="fm-${formId}-calc" role="status"></p></div>` : ''}<div class="inq-grid">${s.fields.map(f => fieldHtml(formId, f, v[f.id])).join('')}</div></fieldset>`;
 }).join('\n')}
 ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></div>` : ''}
-<div class="inq-foot">${formId === 'application' ? `<button class="btn k" type="button" data-act="submit">${esc(tt('fm.submit'))}</button>` : ''}<button class="btn ${formId === 'application' ? 'o' : 'k'}" type="submit" data-act="pdf"${formId === 'application' && !appDone ? ' hidden' : ''}>${esc(tt('fm.pdf'))}</button>${formId === 'application' ? '' : `<button class="btn o" type="button" data-act="send">${esc(tt('fm.send'))}</button>`}<button class="fm-clear" type="button" data-act="clear">${esc(tt('fm.clear'))}</button><span class="inq-note">${esc(tt('fm.req'))}</span></div>
+<div class="inq-foot">${formId === 'application' ? `<button class="btn k" type="button" data-act="submit">${esc(tt('fm.submit'))}</button>` : `<button class="btn k" type="submit" data-act="pdf">${esc(tt('fm.pdf'))}</button><button class="btn o" type="button" data-act="send">${esc(tt('fm.send'))}</button>`}<button class="fm-clear" type="button" data-act="clear">${esc(tt('fm.clear'))}</button><span class="inq-note">${esc(tt('fm.req'))}</span></div>
 <p class="inq-done" id="fm-${formId}-done" role="status" hidden></p>
 </form>`;
     refreshWhen(formId);
-    if (formId === 'application') mountCaptcha();
+    if (formId === 'application') {
+      if (!appDone && sentSig() === appSig()) appDone = 'sent'; // filed earlier in this tab: show the confirmation again
+      if (appDone) thanks(appDone, false); else mountCaptcha();
+    }
   }
   function refreshWhen(formId) {
     const v = ST[formId], root = document.getElementById('fm-' + formId);
@@ -457,12 +460,19 @@ ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></
     return new Promise(res => { tsWait.push(res); setTimeout(() => res(''), ms) });
   }
   // files the application with the office (once per set of answers): 'sent', 'captcha' or 'failed'
+  // the answers as filed (bank numbers left out) and their signature, kept for the tab once filed
+  function appAnswers() {
+    const out = JSON.parse(JSON.stringify(ST.application));
+    for (const s of FORMS.application.sections) for (const f of s.fields) if (f.secret) delete out[f.id];
+    return out;
+  }
+  const appSig = () => JSON.stringify(appAnswers());
+  const sentKey = () => store('application') + '.sent';
+  const sentSig = () => { try { return sessionStorage.getItem(sentKey()) } catch (e) { return null } };
   async function submitOnline(formId) {
     if (formId !== 'application' || typeof submitApplication !== 'function') return 'failed';
-    const form = FORMS[formId], out = JSON.parse(JSON.stringify(ST[formId]));
-    for (const s of form.sections) for (const f of s.fields) if (f.secret) delete out[f.id];
-    const key = store(formId) + '.sent', sig = JSON.stringify(out);
-    try { if (sessionStorage.getItem(key) === sig) return 'sent' } catch (e) {}
+    const out = appAnswers(), key = sentKey(), sig = JSON.stringify(out);
+    if (sentSig() === sig) return 'sent';
     const token = await captchaToken();
     if (!token) return 'captcha';
     const ok = await submitApplication(out, I18N.lang, token);
@@ -478,11 +488,26 @@ ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></
     const r = await submitOnline(formId);
     btn.disabled = false;
     root.dataset.received = r === 'sent' ? 'yes' : 'no'; // exposed for tests
-    done.textContent = tt(r === 'sent' ? 'fm.received' : r === 'captcha' ? 'fm.captcha' : 'fm.notFiled');
-    if (r !== 'captcha') {
-      appDone = r;
-      root.querySelector('[data-act="pdf"]').hidden = false;
-    }
+    if (r === 'captcha') { done.textContent = tt('fm.captcha'); return }
+    done.hidden = true; appDone = r;
+    thanks(r, true);
+  }
+  // after Submit the form gives way to a confirmation (or, if filing failed, what to do instead)
+  // with the PDF copy; the answers stay in the tab until a new application is started
+  function thanks(r, fresh) {
+    const root = document.getElementById('fm-application'); if (!root) return;
+    const ok = r === 'sent', names = (ST.application.stu || []).map(x => [x.first, x.last].filter(Boolean).join(' ')).filter(Boolean);
+    const box = document.createElement('div');
+    box.className = 'fm-thanks' + (ok ? '' : ' fail'); box.id = 'fm-application-thanks';
+    box.innerHTML = `<h3 tabindex="-1">${esc(tt(ok ? 'fm.thanksH' : 'fm.failH'))}</h3>
+${names.length ? `<p class="fm-names">${names.map(esc).join(' · ')}</p>` : ''}
+<p>${esc(tt(ok ? 'fm.thanksNext' : 'fm.notFiled'))}</p>
+<div class="inq-foot"><button class="btn k" type="button" data-act="pdf">${esc(tt('fm.pdfCopy'))}</button>${ok
+  ? `<button class="btn o" type="button" data-act="new">${esc(tt('fm.newApp'))}</button>`
+  : `<button class="btn o" type="button" data-act="back">${esc(tt('fm.back'))}</button>`}</div>`;
+    box.appendChild(document.getElementById('fm-application-done'));
+    root.prepend(box); root.classList.add('filed');
+    if (fresh) { root.closest('.fm-panel').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); box.querySelector('h3').focus({ preventScroll: true }) }
   }
   async function finish(formId, send) {
     const bad = validate(formId);
@@ -548,11 +573,13 @@ ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></
       else if (b.dataset.act === 'send') finish(active, true);
       else if (b.dataset.act === 'submit') submit(active, b);
       else if (b.dataset.act === 'pdf' && active === 'application') { e.preventDefault(); finish(active, false) }
-      else if (b.dataset.act === 'clear') {
-        if (!confirm(tt('fm.clearQ'))) return;
+      else if (b.dataset.act === 'clear' || b.dataset.act === 'new') {
+        if (b.dataset.act === 'clear' && !confirm(tt('fm.clearQ'))) return;
         try { sessionStorage.removeItem(store(active)) } catch (e) {}
         ST[active] = blankState(FORMS[active]); if (active === 'application') appDone = ''; render(active);
+        if (b.dataset.act === 'new') document.getElementById('application').scrollIntoView({ block: 'start' });
       }
+      else if (b.dataset.act === 'back') { appDone = ''; render(active) }
     });
     // site.js turns #links into smooth scrolls, so the tabs switch the form themselves
     document.querySelector('.fm-tabs').addEventListener('click', e => {

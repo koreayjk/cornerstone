@@ -57,34 +57,53 @@ test('application: validates, estimates tuition, files it online, then offers th
   await expect(page.locator('#fm-application-routing-e')).toHaveText('라우팅 번호는 9자리 숫자입니다');
   expect(posts).toBe(0);
   await page.fill('#fm-application-routing', '111000025');
-  // Submit files it with the office (without bank numbers) ...
+  // Submit files it with the office (without bank numbers) and the form gives way to a confirmation ...
   await f.locator('[data-act="submit"]').click();
   await expect(f).toHaveAttribute('data-received', 'yes');
-  await expect(page.locator('#fm-application-done')).toContainText('입학신청서가 접수되었습니다');
+  const thanks = page.locator('#fm-application-thanks');
+  await expect(thanks.locator('h3')).toHaveText('입학신청서가 접수되었습니다');
+  await expect(thanks.locator('h3')).toBeFocused();
+  await expect(thanks).toContainText('Minjun Testfamily · Seoyeon Testfamily');
+  await expect(page.locator('#fm-application-stu0-first')).toBeHidden();
+  await expect(f.locator('[data-act="submit"]')).toBeHidden();
   expect(posted.lang).toBe('ko');
   expect(posted.token).toBe('test-token');
   expect(posted.answers.stu.map(x => `${x.first} ${x.grade} ${x.program}`)).toEqual(['Minjun 3 full', 'Seoyeon K core']);
   expect(posted.answers.email).toBe('parent@example.com');
   expect(posted.answers.routing).toBeUndefined();
   expect(posted.answers.account).toBeUndefined();
-  // ... and then offers the completed PDF as the family's copy
-  const [dl] = await Promise.all([page.waitForEvent('download'), f.locator('[data-act="pdf"]').click()]);
+  expect(await layoutIssues(page)).toEqual([]);
+  // ... with the completed PDF as the family's copy
+  const [dl] = await Promise.all([page.waitForEvent('download'), thanks.locator('[data-act="pdf"]').click()]);
   expect(dl.suggestedFilename()).toBe('CCA-Application-2026-27-Testfamily.pdf');
   const b = await pdfOf(dl);
   expect(b.subarray(0, 5).toString()).toBe('%PDF-');
   expect(b.length).toBeGreaterThan(5000);
   await expect(page.locator('#fm-application-done')).toContainText('CCA-Application-2026-27-Testfamily.pdf');
-  // answers survive a reload in this tab, bank numbers do not; the same answers are not filed twice
+  // a reload in this tab shows the confirmation again (answers kept, bank numbers not) and files nothing twice
   await page.reload();
-  await page.waitForFunction(() => document.querySelector('#fm-application-stu1-first'));
-  await expect(page.locator('#fm-application-stu1-first')).toHaveValue('Seoyeon');
-  await expect(page.locator('#fm-application-routing')).toHaveValue('');
-  await page.fill('#fm-application-routing', '111000025');
-  await page.fill('#fm-application-account', '000123');
-  await f.locator('[data-act="submit"]').click();
-  await expect(page.locator('#fm-application-done')).toContainText('접수되었습니다');
+  await expect(page.locator('#fm-application-thanks h3')).toHaveText('입학신청서가 접수되었습니다');
   expect(posts).toBe(1);
+  // a new application starts from an empty form
+  await page.locator('#fm-application-thanks [data-act="new"]').click();
+  await expect(page.locator('#fm-application-thanks')).toHaveCount(0);
+  await expect(page.locator('#fm-application-stu0-first')).toHaveValue('');
+  await expect(page.locator('#fm-application-cap')).toHaveText('captcha ok (ko)');
   expect(problems).toEqual([]);
+});
+
+test('application: when online filing fails, the family is told to email the PDF and can go back', async ({ page }) => {
+  await open(page, 'forms/', 'en');
+  await page.route(SUPABASE + '/functions/v1/submit-application', r => r.fulfill({ status: 500, body: '{}' }));
+  await page.evaluate(() => sessionStorage.setItem('cca.form.application', JSON.stringify({ stu: [{ first: 'Sam', last: 'Example', dob: '2018-01-02', sex: 'M', grade: '2', program: 'full' }],
+    street: '1 Example Lane', city: 'Bryan', zip: '77801', cell: '555-0100', email: 'p@example.com', initMed: 'AE', initPol: 'AE', signature: 'Alex Example', initLate: 'AE', draft: 'draftNo', total: '9553.72', months: 'm10' })));
+  await page.reload();
+  await page.locator('#fm-application [data-act="submit"]').click();
+  const box = page.locator('#fm-application-thanks.fail');
+  await expect(box.locator('h3')).toHaveText('Your application was not filed online');
+  await expect(box).toContainText('office@bvcca.com');
+  await box.locator('[data-act="back"]').click();
+  await expect(page.locator('#fm-application-stu0-first')).toHaveValue('Sam');
 });
 
 test('teacher recommendation and statement of cooperation: PDF and email to the office', async ({ page }) => {

@@ -786,15 +786,8 @@ openModal();
 }
 // "Brazos Valley Cornerstone Christian Academy" -> ["Brazos Valley", "Cornerstone Christian Academy"]
 const certSplit = name => { const m = name.match(/^(Brazos Valley)\s+(.*)$/); return m ? [m[1], m[2]] : ['', name] };
-// the embossed seal: the school's name around the rim, the crest in the middle
-function certSeal() {
-  return `<svg class="seal" viewBox="0 0 120 120" role="img" aria-label="Official seal of Brazos Valley Cornerstone Christian Academy">
-<defs><path id="sealPath" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0"/></defs>
-<circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="60" cy="60" r="53" fill="none" stroke="currentColor" stroke-width=".6"/>
-<circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width=".6"/>
-<text font-size="7" font-weight="700" fill="currentColor"><textPath href="#sealPath" textLength="272" lengthAdjust="spacing">BRAZOS VALLEY ✦ CORNERSTONE CHRISTIAN ACADEMY ✦</textPath></text>
-<use href="#crest" x="50" y="30" width="20" height="29"/><text x="60" y="71" text-anchor="middle" font-size="5.6" letter-spacing="1.2" font-weight="700" fill="currentColor">OFFICIAL SEAL</text><text x="60" y="81" text-anchor="middle" font-size="5.6" letter-spacing="1.2" font-weight="700" fill="currentColor">· 2002 ·</text></svg>`;
-}
+// the school's gold foil seal (img/seal-cert, built by tools/seal); official copies only
+const certSeal = () => '<img class="seal" src="../img/seal-cert.webp" width="360" height="360" alt="Official seal of Brazos Valley Cornerstone Christian Academy">';
 function openModal() { const m = document.getElementById('docModal'); m._back = document.activeElement; m.classList.add('open'); m.querySelector('.doc-actions button').focus() }
 function closeModal() { const m = document.getElementById('docModal'); m.classList.remove('open'); if (m._back && m._back.focus) m._back.focus() }
 addEventListener('keydown', e => {

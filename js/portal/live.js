@@ -154,6 +154,7 @@ function liveNav() {
     return [['ann', 'announcements', 'ann', unread], msgs, ...i20, ['acad', 'academics', 'acad'], ['doc', 'documents', 'doc'], ['fin', 'tuition', 'money', liveFinLate()], ['cal', 'calendar', 'cal']];
   }
   const nav = [['ann', 'postNotice', 'ann'], msgs, ['gb', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['cal', 'calendar', 'cal']];
+  if (liveHomerooms().length) nav.splice(2, 0, ['hr', 'homeroom', 'roster']);
   if (liveIsAdmin()) nav.splice(2, 0, ['doc', 'requests', 'inbox', liveDocPending()], ['fin', 'tuition', 'money', liveFinLate()]);
   if (liveIsAdmin()) nav.push(['roster', 'students', 'roster', liveAdmOpen()], ['classes', 'classes', 'acad'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
   return nav;
@@ -184,6 +185,7 @@ const LV = {
   i20: () => liveI20View(),
   gb: () => liveGradebookView(),
   att: () => liveAttView(),
+  hr: () => liveHrView(),
   classes: () => liveClassesView(),
   roster: () => liveStudentsView(),
   accts: () => liveAcctsView(),
@@ -423,7 +425,7 @@ function liveContact(th) {
   const c = LIVE.contacts.find(x => x.student_id === th.student_id && x.person_id === (liveIsParentSide(th) ? th.teacher_id : th.parent_id)) || {};
   const other = liveIsParentSide(th) ? th.teacher : th.parent;
   return { name: (other && other.full_name) || c.person_name || '—', role: liveIsParentSide(th) ? ((other && other.role) || c.person_role) : 'parent',
-    student: th.student ? `${th.student.first_name} ${th.student.last_name}` : c.student_name || '' };
+    tag: liveIsParentSide(th) ? c.person_tag : null, student: th.student ? `${th.student.first_name} ${th.student.last_name}` : c.student_name || '' };
 }
 async function liveLoadMsgs() {
   const me = LIVE.user.id;
@@ -443,12 +445,14 @@ async function liveLoadMsgs() {
 }
 const liveLast = th => th.msgs.length ? th.msgs[th.msgs.length - 1].created_at : th.created_at;
 function liveSortThreads() { LIVE.threads.sort((a, b) => liveLast(b).localeCompare(liveLast(a))) }
+// who a staff member is to the family: the office, the homeroom teacher, or an office member who also teaches the child
+const liveRoleLabel = (role, tag) => [role === 'admin' ? t('msg.office') : '', tag === 'homeroom' ? t('msg.homeroom') : tag === 'teacher' && role === 'admin' ? t('role.teacher') : ''].filter(Boolean).join(' · ');
 const liveInitials = n => n.replace(/^(the|mr\.?|mrs\.?|ms\.?|dr\.?)\s+/i, '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
 function liveMsgView() {
   const used = new Set(LIVE.threads.map(th => th.student_id + '|' + (liveIsParentSide(th) ? th.teacher_id : th.parent_id)));
   const fresh = LIVE.contacts.filter(c => !used.has(c.student_id + '|' + c.person_id));
   const starter = fresh.length ? `<div class="box live-start"><label for="lmTo">${esc(t('live.msg.start'))}</label><div class="si-row"><select id="lmTo">${fresh.map(c =>
-    `<option value="${c.student_id}|${c.person_id}">${esc(c.person_name)}${c.person_role === 'admin' ? ' (' + esc(t('msg.office')) + ')' : ''} · ${esc(t('live.msg.about', { student: c.student_name }))}</option>`).join('')}</select>
+    `<option value="${c.student_id}|${c.person_id}">${esc(c.person_name)}${liveRoleLabel(c.person_role, c.person_tag) ? ' (' + esc(liveRoleLabel(c.person_role, c.person_tag)) + ')' : ''} · ${esc(t('live.msg.about', { student: c.student_name }))}</option>`).join('')}</select>
 <button class="sbtn pri" onclick="liveStartThread()">${esc(t('live.msg.open'))}</button></div></div>` : '';
   const list = LIVE.threads;
   if (!list.length) return starter + `<div class="box"><div class="empty">${esc(t(LIVE.contacts.length ? 'msg.none' : 'live.msg.noContacts'))}</div></div>`;
@@ -456,7 +460,7 @@ function liveMsgView() {
   if (liveUnread(th)) setTimeout(() => liveMarkThreadRead(th), 0);
   setTimeout(() => { const cb = document.getElementById('cb'); if (cb) cb.scrollTop = cb.scrollHeight }, 0);
   const av = x => { const c = liveContact(x); return `<div class="av" style="background:${c.role === 'parent' ? 'var(--gold);color:#111' : 'var(--navy3);color:#fff'}">${esc(liveInitials(c.name))}</div>` };
-  const sub = x => { const c = liveContact(x); return [c.role === 'admin' ? t('msg.office') : '', t('live.msg.about', { student: c.student })].filter(Boolean).join(' · ') };
+  const sub = x => { const c = liveContact(x); return [liveRoleLabel(c.role, c.tag), t('live.msg.about', { student: c.student })].filter(Boolean).join(' · ') };
   const preview = x => x.msgs.length ? x.msgs[x.msgs.length - 1].body : t('live.msg.empty');
   const c = liveContact(th);
   return starter + `<div class="msgs"><div class="th-list">${list.map(x => `<button class="th ${x.id === th.id ? 'on' : ''}"${x.id === th.id ? ' aria-current="true"' : ''} onclick="liveOpenThread('${x.id}')">${av(x)}<div style="min-width:0"><b>${esc(liveContact(x).name)}</b><small>${esc(preview(x))}</small></div>${liveUnread(x) ? `<span class="dot" aria-label="${esc(t('live.msg.unread'))}"></span>` : ''}</button>`).join('')}</div>
@@ -480,6 +484,12 @@ async function liveMarkThreadRead(th) {
 }
 function liveStartThread() {
   const [student_id, person_id] = document.getElementById('lmTo').value.split('|');
+  liveMsgTo(student_id, person_id);
+}
+// open the conversation with this person about this student, starting it if there is none yet
+function liveMsgTo(student_id, person_id) {
+  const had = LIVE.threads.find(x => x.student_id === student_id && (liveIsParentSide(x) ? x.teacher_id : x.parent_id) === person_id);
+  if (had) { LIVE.thread = had.id; return go('msg') }
   const c = LIVE.contacts.find(x => x.student_id === student_id && x.person_id === person_id); if (!c) return;
   const me = LIVE.user.id, parent = LIVE.profile.role === 'parent';
   const row = { id: crypto.randomUUID(), student_id, parent_id: parent ? me : person_id, teacher_id: parent ? person_id : me };
@@ -489,7 +499,7 @@ function liveStartThread() {
     LIVE.thread = row.id;
     await liveLoadMsgs();
     if (!LIVE.threads.some(x => x.id === row.id)) LIVE.threads.unshift({ ...row, created_at: new Date().toISOString(), msgs: [] });
-    render(); const i = document.getElementById('mIn'); if (i) i.focus();
+    go('msg'); const i = document.getElementById('mIn'); if (i) i.focus();
   });
 }
 function liveSend() {

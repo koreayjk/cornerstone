@@ -201,18 +201,9 @@ ${sec('Extended care', v.ecWant ? [['Requested', true], ['Children', v.ecKids], 
 // 2026-27 Student Handbook: grades 9–12 lose credit after 10 absences in a semester; K–8 may not
 // be promoted after 18 absences in the school year; 7 unexcused tardies in a semester send an
 // email home. "Watch" at 70% of the limit or 5 tardies. Excused absences still count as absences.
-const liveSemStart = () => { const d = today(), m = +d.slice(5, 7); return m >= 8 ? d.slice(0, 4) + '-08-01' : d.slice(0, 4) + '-01-01' };
 function liveAlertRows() {
-  const sem = liveSemStart(), year = liveYearStart();
-  return LIVE.students.filter(s => !(LIVE.records[s.id] || {}).withdrawn).map(s => {
-    const hs = s.grade >= 9, from = hs ? sem : year, limit = hs ? 10 : 18;
-    const mine = (LIVE.att || []).filter(a => a.student_id === s.id);
-    const away = mine.filter(a => a.date >= from && (a.status === 'absent' || a.status === 'excused'));
-    const abs = away.length, exc = away.filter(a => a.status === 'excused').length;
-    const tardy = mine.filter(a => a.date >= sem && a.status === 'tardy').length;
-    const level = abs >= limit || tardy >= 7 ? 'limit' : abs / limit >= 0.7 || tardy >= 5 ? 'watch' : 'ok';
-    return { s, abs, exc, tardy, limit, hs, level };
-  }).sort((a, b) => ({ limit: 0, watch: 1, ok: 2 }[a.level] - { limit: 0, watch: 1, ok: 2 }[b.level]) || b.abs / b.limit - a.abs / a.limit);
+  return LIVE.students.filter(s => !(LIVE.records[s.id] || {}).withdrawn).map(liveAttStat)
+    .sort((a, b) => ({ limit: 0, watch: 1, ok: 2 }[a.level] - { limit: 0, watch: 1, ok: 2 }[b.level]) || b.abs / b.limit - a.abs / a.limit);
 }
 function liveAlertView() {
   const rows = liveAlertRows(), parents = id => LIVE.accts.filter(a => a.role === 'parent' && (a.students || []).includes(id));
@@ -221,7 +212,7 @@ function liveAlertView() {
 ${rows.map(r => { const ps = parents(r.s.id); return `<tr class="lv-${r.level}"><td><b>${esc(liveStuName(r.s))}</b><small>${esc(liveGrade(r.s.grade))}${ps.length ? ' · ' + esc(ps.map(p => p.full_name).join(', ')) : ''}</small></td>
 <td><div class="bar2"><i style="width:${Math.min(100, Math.round(r.abs / r.limit * 100))}%"></i></div><small>${esc(t('attw.absOf', { n: r.abs, limit: r.limit, exc: r.exc }))}</small></td>
 <td><b>${r.tardy}</b><small>${esc(t('attw.tardyOf'))}</small></td>
-<td><span class="tag ${r.level === 'limit' ? 'urgent' : r.level === 'watch' ? 'gold' : 'green'}">${esc(t('attw.lv.' + r.level))}</span><small>${esc(r.level === 'ok' ? '' : t(r.tardy >= 7 ? 'attw.why.tardy' : r.hs ? 'attw.why.hs' : 'attw.why.k8'))}</small></td>
+<td>${liveAttTag(r)}<small>${esc(liveAttWhy(r))}</small></td>
 <td class="act">${r.level !== 'ok' && ps.length ? `<button class="sbtn gold" onclick="liveAlertNotice('${r.s.id}')">${esc(t('attw.notice'))}</button>` : ''}</td></tr>` }).join('') || `<tr><td colspan="5" class="empty">${esc(t('live.stu.empty'))}</td></tr>`}
 </tbody></table></div><p class="fin-note">${esc(t('attw.note'))}</p></div>`;
 }

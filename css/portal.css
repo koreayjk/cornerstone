@@ -500,3 +500,16 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .i20-t td small{display:block;font-size:12px;color:#6e6e73;margin-top:3px}
 .i20-link{margin-top:12px}.i20-link .row2{align-items:end}
 @media (max-width:640px){.i20-item{flex-wrap:wrap}.i20-a{width:100%;justify-content:flex-start;padding-left:42px}.i20-prog{gap:14px}}
+/* class picker with the office's "my classes / all classes" switch; homeroom overview */
+.cls-pick{display:flex;gap:8px;align-items:center}
+.cls-pick select{flex:1;min-width:0}
+.cls-pick .sbtn{white-space:nowrap}
+.lc-hr{margin-top:14px}
+.hr-avg{list-style:none;margin:0;padding:0;display:grid;gap:3px;min-width:170px}
+.hr-avg li{display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.hr-avg li span{color:var(--muted)}
+.hr-avg li.low b{color:#C0574A}
+.hr-t td b+small{margin-bottom:6px}
+.hr-t tr.hr-detail td{background:var(--bg2,transparent);padding:14px}
+.hr-t tr.hr-detail .live-kid{margin:0}
+@media (max-width:700px){.hr-t td:nth-child(2){grid-column:1/-1}.hr-avg{min-width:0}.hr-t tr.hr-detail{display:block;padding:0}.hr-t tr.hr-detail td{padding:10px 0}}

@@ -8,7 +8,7 @@ window.CCA_SUPABASE = {
   anonKey: 'sb_publishable_gpLAsFSsErIodS4CkKgqPQ_1nQk7tFL',  // publishable key (public by design)
   // Cloudflare Turnstile site key for the online application (public by design; its secret lives in
   // the submit-application Edge Function's secrets as TURNSTILE_SECRET). Widget "Cornerstone application",
-  // hostname koreayjk.github.io (add the school's domain to the widget at launch).
+  // hostnames koreayjk.github.io and cornerstone-christian-academy.com (the school's domain).
   turnstileSiteKey: '0x4AAAAAAGhx3WOJR1_snu6F'
 };
 

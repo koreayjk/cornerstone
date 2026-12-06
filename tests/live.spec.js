@@ -19,7 +19,7 @@ function session() {
 }
 
 // Supabase stand-in: auth, a profile with the given role, and writable tables; records every write
-async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, accounts = [], inviteStatus = 200, contacts = [] } = {}) {
+async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, accounts = [], inviteStatus = 200, contacts = [], myI20 = [] } = {}) {
   const writes = [];
   const s = session();
   const db = { events: rows, announcements: [], announcement_reads: [], students: [], threads: [], messages: [], doc_requests: [], student_records: [], ...tables };
@@ -32,6 +32,13 @@ async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, 
     if (url.pathname === '/rest/v1/profiles') return json(route, [{ full_name: role === 'parent' ? 'The Lee Family' : 'Office Tester', role, lang: 'en' }]);
     if (url.pathname === '/rest/v1/rpc/account_list') return json(route, accounts);
     if (url.pathname === '/rest/v1/rpc/message_contacts') return json(route, contacts);
+    if (url.pathname === '/rest/v1/rpc/my_i20') return json(route, myI20);
+    // the private I-20 bucket: uploads, removals and signed links
+    if (url.pathname.startsWith('/storage/v1/object/sign/i20/')) { writes.push({ table: 'sign-i20', m, path: url.pathname.slice(28) }); return json(route, { signedURL: '/object/sign/i20/' + url.pathname.slice(28) + '?token=t' }) }
+    if (url.pathname.startsWith('/storage/v1/object/i20')) {
+      const buf = req.postDataBuffer(); writes.push({ table: 'upload-i20', m, path: url.pathname.slice(23), size: buf ? buf.length : 0 });
+      return json(route, m === 'DELETE' ? [] : { Key: 'i20/' + url.pathname.slice(23) });
+    }
     // storage: uploads and signed download links for the private documents bucket
     if (url.pathname.startsWith('/storage/v1/object/sign/documents/') && m === 'GET') return route.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'content-disposition': 'attachment; filename="doc.pdf"' }, body: '%PDF-1.4 stub' });
     if (url.pathname.startsWith('/storage/v1/object/sign/documents/')) { writes.push({ table: 'sign', m, path: url.pathname.slice(34) }); return json(route, { signedURL: '/object/sign/documents/' + url.pathname.slice(34) + '?token=t' }) }
@@ -44,6 +51,7 @@ async function mockSupabase(page, { rows = ROWS(), role = 'admin', tables = {}, 
       const body = req.postDataJSON();
       writes.push({ table: 'invite', m, body });
       if (inviteStatus !== 200) return json(route, { error: 'this email already has an account' }, inviteStatus);
+      for (const a of db.admissions || []) if ((body.admission_ids || []).includes(a.id)) a.parent_id = 'u' + (n + 1);
       accounts.push({ id: 'u' + (++n), role: body.role, full_name: body.full_name, email: body.email, lang: body.lang, invited_at: new Date().toISOString(), last_sign_in_at: null, students: body.student_ids });
       return json(route, { user_id: 'u' + n });
     }
@@ -737,5 +745,98 @@ test('the office keeps health notes and the checklist, withdraws a student and s
   await row.getByRole('button', { name: 'Notice to family' }).click();
   await expect(page.locator('#doc .rem-h')).toContainText('lee@example.com');
   await expect(page.locator('#doc .rem-h')).toContainText('KO');
+  expect(problems).toEqual([]);
+});
+
+// Form I-20 documents: the office reviews them; the family uploads them before enrollment
+test('the office reviews I-20 documents, invites the family and links it at enrollment', async ({ page, browserName }, info) => {
+  const card = { grade: 10, guardian: 'Demo Guardian', phone: null, email: 'intl@example.com', lang: 'ko', stage: 'applied', stage_on: '2026-12-04', trial_day: null, interview_on: null, checklist: ['app'], note: null, student_id: null, created_at: '2026-12-04T10:00:00Z', application_id: null, app_index: null, i20: true };
+  const admissions = [{ ...card, id: 'ad-i', first_name: 'Visa', last_name: 'Student', parent_id: null },
+    { ...card, id: 'ad-j', first_name: 'Ready', last_name: 'Student', stage: 'interview', parent_id: 'u-fam' }];
+  const i20_docs = [
+    { id: 'd1', admission_id: 'ad-i', item: 'passport', file_path: 'ad-i/passport-1.pdf', file_name: 'passport.pdf', status: 'uploaded', note: null, uploaded_at: '2026-12-05T09:00:00Z', reviewed_at: null },
+    { id: 'd2', admission_id: 'ad-i', item: 'funds', file_path: 'ad-i/funds-1.jpg', file_name: 'bank.jpg', status: 'accepted', note: null, uploaded_at: '2026-12-05T09:05:00Z', reviewed_at: '2026-12-05T10:00:00Z' }];
+  const accounts = [{ id: 'u-fam', role: 'parent', full_name: 'Ready Family', email: 'ready@example.com', lang: 'en', invited_at: '2026-12-01T00:00:00Z', last_sign_in_at: '2026-12-02T00:00:00Z', students: [] }];
+  const writes = await mockSupabase(page, { accounts, tables: { students: [], guardians: [], admissions, applications: [], i20_docs, tuition_accounts: [], payments: [], tuition_charges: [], billing_settings: [] } });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('roster'));
+  await page.getByRole('button', { name: /^Admissions/ }).click();
+  const visa = page.locator('.adm-card', { hasText: 'Visa Student' });
+  await expect(visa).toContainText('I-20 · 2/5');
+
+  // the documents: accept one, ask for one again with a note
+  await visa.getByRole('button', { name: 'I-20 documents' }).click();
+  const doc = page.locator('#doc');
+  await expect(doc.locator('.i20-num')).toContainText('2');
+  await expect(doc).toContainText('No family account yet');
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#doc'));
+  problems.push(...await layoutIssues(page, '#doc'));
+  await doc.locator('tr', { hasText: 'passport' }).getByRole('button', { name: 'Accept' }).click();
+  await expect.poll(() => writes.some(w => w.table === 'i20_docs' && w.m === 'PATCH' && w.body.status === 'accepted')).toBe(true);
+  await expect(doc.locator('tr', { hasText: 'passport' })).toContainText('Accepted');
+  page.once('dialog', d => d.accept('Statement is older than 6 months'));
+  await doc.locator('tr', { hasText: 'Bank statement' }).getByRole('button', { name: 'Ask again' }).click();
+  await expect.poll(() => writes.find(w => w.table === 'i20_docs' && w.body && w.body.status === 'redo')?.body.note).toBe('Statement is older than 6 months');
+  await expect(doc.locator('tr', { hasText: 'Bank statement' })).toContainText('Asked again');
+
+  // invite the family before enrollment: the invitation links the admission, no student needed
+  await doc.getByRole('button', { name: 'Invite parent' }).click();
+  await expect(page.locator('#invName')).toHaveValue('Demo Guardian');
+  await expect(page.locator('#invKids')).toContainText('I-20 application of Visa Student');
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect.poll(() => writes.find(w => w.table === 'invite')?.body).toMatchObject({ role: 'parent', email: 'intl@example.com', student_ids: [], admission_ids: ['ad-i'] });
+
+  // enrolling a student whose family already has an account links it as the parent
+  await page.evaluate(() => go('roster'));
+  await page.getByRole('button', { name: /^Admissions/ }).click();
+  page.once('dialog', d => d.accept());
+  await page.locator('.adm-card', { hasText: 'Ready Student' }).getByRole('button', { name: 'Enroll' }).click();
+  await expect.poll(() => writes.find(w => w.table === 'guardians')?.body).toMatchObject({ parent_id: 'u-fam' });
+  expect(writes.find(w => w.table === 'students' && w.m === 'POST').body).toMatchObject({ first_name: 'Ready', is_international: true });
+  expect(problems).toEqual([]);
+});
+
+test('a family uploads the I-20 documents and sees how many are in', async ({ page }, info) => {
+  const myI20 = [{ admission_id: 'ad-i', first_name: 'Visa', last_name: 'Student', grade: 10, stage: 'applied' }];
+  const i20_docs = [
+    { id: 'd1', admission_id: 'ad-i', item: 'passport', file_path: 'ad-i/passport-1.pdf', file_name: 'passport.pdf', status: 'accepted', note: null, uploaded_at: '2026-12-05T09:00:00Z', reviewed_at: '2026-12-05T10:00:00Z' },
+    { id: 'd2', admission_id: 'ad-i', item: 'funds', file_path: 'ad-i/funds-1.jpg', file_name: 'bank.jpg', status: 'redo', note: 'Statement is older than 6 months', uploaded_at: '2026-12-05T09:05:00Z', reviewed_at: '2026-12-05T10:00:00Z' }];
+  const writes = await mockSupabase(page, { role: 'parent', myI20, tables: { students: [], i20_docs, tuition_accounts: [], payments: [], tuition_charges: [], billing_settings: [] } });
+  const problems = await open(page, 'portal/', 'ko');
+  await signIn(page, 'family@example.com');
+  // a family without an enrolled child lands on the documents to upload
+  await expect(page.locator('#ptitle')).toHaveText('I-20 서류 제출');
+  const nav = await page.locator(info.project.name === 'mobile' ? '#mtab button' : '#pnav button').count();
+  expect(nav).toBe(4);
+  const box = page.locator('.box.i20');
+  await expect(box.locator('.i20-pt b')).toHaveText('5개 중 1개 업로드됨');
+  await expect(box.locator('.i20-item')).toHaveCount(6);
+  await expect(box.locator('.i20-item.st-redo')).toContainText('사무실: Statement is older than 6 months');
+  await expect(box.locator('.i20-item.st-accepted label')).toHaveCount(0);   // accepted: no replacing
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  problems.push(...await layoutIssues(page, '#portal'));
+
+  // upload a new document
+  await page.setInputFiles('#i20f-ad-i-sponsor', { name: 'affidavit.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 demo affidavit') });
+  await expect(box.locator('.i20-pt b')).toHaveText('5개 중 2개 업로드됨');
+  const up = writes.find(w => w.table === 'upload-i20' && w.m === 'POST');
+  expect(up.path).toMatch(/^ad-i\/sponsor-\d+\.pdf$/);
+  expect(writes.find(w => w.table === 'i20_docs' && w.m === 'POST').body).toMatchObject({ admission_id: 'ad-i', item: 'sponsor', file_name: 'affidavit.pdf', file_path: up.path });
+  // replace the one the office asked for again: the old file is removed
+  await page.setInputFiles('#i20f-ad-i-funds', { name: 'bank-new.png', mimeType: 'image/png', buffer: Buffer.from('demo png') });
+  await expect.poll(() => writes.find(w => w.table === 'i20_docs' && w.m === 'PATCH')?.body.file_name).toBe('bank-new.png');
+  await expect.poll(() => writes.some(w => w.table === 'upload-i20' && w.m === 'DELETE')).toBe(true);
+  // too large or the wrong kind of file: explained, nothing sent
+  const before = writes.length;
+  await page.setInputFiles('#i20f-ad-i-records', { name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
+  await expect(page.locator('#toast')).toContainText('10MB');
+  await page.setInputFiles('#i20f-ad-i-records', { name: 'notes.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('x') });
+  await expect(page.locator('#toast')).toContainText('PDF나 사진');
+  expect(writes.length).toBe(before);
+  // view an uploaded file through a short signed link
+  const [popup] = await Promise.all([page.waitForEvent('popup'), box.locator('.i20-item', { hasText: '학생 여권' }).getByRole('button', { name: /보기/ }).click()]);
+  await expect.poll(() => writes.some(w => w.table === 'sign-i20' && w.path === 'ad-i/passport-1.pdf')).toBe(true);
+  await popup.close();
   expect(problems).toEqual([]);
 });

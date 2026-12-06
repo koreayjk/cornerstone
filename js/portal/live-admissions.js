@@ -9,7 +9,7 @@ LIVE.adm = { list: [], apps: {}, tab: 'roster', adding: false, open: null };
 async function liveLoadAdmissions() {
   const [adm, apps] = await Promise.all([
     LIVE.sb.from('admissions')
-      .select('id,first_name,last_name,grade,guardian,phone,email,lang,stage,stage_on,trial_day,interview_on,checklist,note,student_id,application_id,app_index,created_at')
+      .select('id,first_name,last_name,grade,guardian,phone,email,lang,stage,stage_on,trial_day,interview_on,checklist,note,student_id,application_id,app_index,i20,parent_id,created_at')
       .order('created_at'),
     LIVE.sb.from('applications').select('id,answers,lang,created_at')]);
   if (!adm.error && adm.data) LIVE.adm.list = adm.data;
@@ -49,17 +49,18 @@ function liveAdmCard(a) {
     : a.stage === 'interview' && a.interview_on ? t('adm.interviewOn', { date: fmt.day(a.interview_on) })
       : a.stage === 'applied' || a.stage === 'interview' ? t('off.docsN', { n: a.checklist.length, total: LIVE_ADM_DOCS.length }) : '';
   const next = { inquiry: 'adm.toTrial', trial: 'adm.toApplied', applied: 'adm.toInterview', interview: 'adm.enroll' }[a.stage];
-  const hasParent = a.student_id && LIVE.accts.some(x => (x.students || []).includes(a.student_id));
+  const hasParent = a.student_id && (LIVE.accts.some(x => (x.students || []).includes(a.student_id)) || a.parent_id);
   const billed = a.student_id && LIVE.fin.rows.some(x => x.student_id === a.student_id);
   const contact = [a.phone ? `<a href="tel:${esc(a.phone.replace(/[^\d+]/g, ''))}">${esc(a.phone)}</a>` : '', a.email ? `<a href="mailto:${esc(a.email)}">${esc(a.email)}</a>` : ''].filter(Boolean).join(' · ');
   const app = liveAdmApp(a);
-  const appBtn = app ? `<button class="sbtn" onclick="liveAdmShowApp('${a.id}')">${esc(t('live.app.view'))}</button>` : '';
+  const appBtn = (app ? `<button class="sbtn" onclick="liveAdmShowApp('${a.id}')">${esc(t('live.app.view'))}</button>` : '')
+    + (a.i20 ? `<button class="sbtn" onclick="liveAdmI20('${a.id}')">${esc(t('i20.btn'))}</button>` : '');
   const acts = a.stage === 'enrolled'
     ? `${appBtn}${billed ? '' : `<button class="sbtn" onclick="liveAdmTuition('${a.id}')">${esc(t('live.adm.tuition'))}</button>`}${hasParent ? `<span class="tag green">${esc(t('live.adm.hasParent'))}</span>` : `<button class="sbtn pri" onclick="liveAdmInvite('${a.id}')">${esc(t('live.adm.invite'))}</button>`}`
     : `<button class="sbtn${a.stage === 'interview' ? ' pri' : ''}" onclick="liveAdmNext('${a.id}')">${esc(t(next))}</button>${appBtn}<button class="sbtn" onclick="liveAdmDetails('${a.id}')" aria-expanded="${LIVE.adm.open === a.id}">${esc(t('live.adm.details'))}</button><button class="sbtn" onclick="liveAdmDecline('${a.id}')">${esc(t('adm.decline'))}</button>`;
   return `<div class="adm-card"><b>${esc(liveAdmName(a))}</b><small>${esc(liveGrade(a.grade))} · ${esc(a.guardian)} · ${esc(a.lang.toUpperCase())}</small>
 ${contact ? `<small>${contact}</small>` : ''}
-${app ? `<span class="tag green">${esc(t('live.app.badge', { date: fmt.day(app.created_at.slice(0, 10)) }))}</span>` : ''}${extra ? `<span class="tag gold">${esc(extra)}</span>` : ''}${a.note ? `<p>${esc(a.note)}</p>` : ''}
+${app ? `<span class="tag green">${esc(t('live.app.badge', { date: fmt.day(app.created_at.slice(0, 10)) }))}</span>` : ''}${liveAdmI20Tag(a)}${extra ? `<span class="tag gold">${esc(extra)}</span>` : ''}${a.note ? `<p>${esc(a.note)}</p>` : ''}
 <small>${esc(t('adm.days', { n: liveAdmDays(a) }))}</small>
 <div class="btns">${acts}</div>${LIVE.adm.open === a.id ? liveAdmDetailForm(a) : ''}</div>`;
 }
@@ -80,6 +81,7 @@ function liveAdmDetailForm(a) {
   return `<form class="adm-detail" onsubmit="liveAdmSaveDetails(event,'${a.id}')">
 ${a.stage === 'trial' ? `<label>${esc(t('live.adm.trialDay'))}<select name="trial_day">${[1, 2, 3].map(n => `<option value="${n}"${(a.trial_day || 1) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
 ${a.stage === 'interview' ? `<label>${esc(t('live.adm.interview'))}<input name="interview_on" type="date" value="${esc(a.interview_on || '')}"></label>` : ''}
+<label class="chk"><input type="checkbox" name="i20"${a.i20 ? ' checked' : ''}> ${esc(t('i20.need'))}</label>
 <fieldset><legend>${esc(t('off.th.checklist'))}</legend>${LIVE_ADM_DOCS.map(d => `<label class="chk"><input type="checkbox" name="doc_${d}"${a.checklist.includes(d) ? ' checked' : ''}> ${esc(t('off.doc.' + d))}</label>`).join('')}</fieldset>
 <label>${esc(t('off.f.phone'))}<input name="phone" type="tel" maxlength="40" value="${esc(a.phone || '')}"></label>
 <label>${esc(t('off.f.email'))}<input name="email" type="email" maxlength="200" value="${esc(a.email || '')}"></label>
@@ -105,7 +107,7 @@ function liveAdmSave(e) {
 function liveAdmSaveDetails(e, id) {
   e.preventDefault();
   const f = new FormData(e.target), v = k => String(f.get(k) || '').trim();
-  const row = { checklist: LIVE_ADM_DOCS.filter(d => f.get('doc_' + d)), phone: v('phone') || null, email: v('email').toLowerCase() || null, note: v('note') || null };
+  const row = { checklist: LIVE_ADM_DOCS.filter(d => f.get('doc_' + d)), i20: !!f.get('i20'), phone: v('phone') || null, email: v('email').toLowerCase() || null, note: v('note') || null };
   if (f.has('trial_day')) row.trial_day = Number(f.get('trial_day'));
   if (f.has('interview_on')) row.interview_on = v('interview_on') || null;
   liveRun(async () => { const { error } = await LIVE.sb.from('admissions').update(row).eq('id', id); await liveAdmDone(error, 'fin.saved') });
@@ -128,13 +130,15 @@ function liveAdmEnroll(a) {
   const st = liveAdmAppStu(a), dob = /^\d{4}-\d{2}-\d{2}$/.test(st.dob || '') ? st.dob : null;
   liveRun(async () => {
     const sid = crypto.randomUUID();
-    const ins = await LIVE.sb.from('students').insert({ id: sid, first_name: a.first_name, last_name: a.last_name, grade: a.grade, division: liveDivision(a.grade), dob, entered_on: today(), is_international: false });
+    const ins = await LIVE.sb.from('students').insert({ id: sid, first_name: a.first_name, last_name: a.last_name, grade: a.grade, division: liveDivision(a.grade), dob, entered_on: today(), is_international: !!a.i20 });
     if (ins.error) return toast(t('live.error'));
     const checklist = [...new Set([...a.checklist, 'int'])];
     const { error } = await LIVE.sb.from('admissions').update({ stage: 'enrolled', stage_on: today(), student_id: sid, checklist }).eq('id', a.id);
     // the office's record starts from the admission: guardian phone, the checklist, and the
     // application's "limitations / health" answer
     const health = String(st.limits || '').trim().slice(0, 1000) || null;
+    // the family account invited for the I-20 documents becomes the student's parent
+    if (a.parent_id) await LIVE.sb.from('guardians').insert({ parent_id: a.parent_id, student_id: sid });
     await LIVE.sb.from('student_records').upsert({ student_id: sid, phone: a.phone || null, health, checklist: checklist.filter(c => LIVE_ADM_DOCS.includes(c)) }, { onConflict: 'student_id' });
     await liveLoadOffice();
     await liveAdmDone(error, 'live.adm.enrolled', { name: liveAdmName(a) });
@@ -149,7 +153,8 @@ function liveAdmInvite(id) {
   const v = (liveAdmApp(a) || {}).answers || {};
   const who = [['moName', 'moEmail'], ['faName', 'faEmail']].find(([n]) => (v[n] || '').trim() === a.guardian);
   const email = (who && (v[who[1]] || '').trim()) || a.email || '';
-  LIVE.invPrefill = { name: a.guardian, email: email.toLowerCase(), lang: a.lang, student: a.student_id };
+  // before enrollment (I-20 documents) the invitation links the admission instead of a student
+  LIVE.invPrefill = { name: a.guardian, email: email.toLowerCase(), lang: a.lang, student: a.student_id, admission: a.student_id ? null : a.id, admName: liveAdmName(a) };
   S.inviteRole = 'parent'; go('accts');
 }
 async function liveAdmTuition(id) {

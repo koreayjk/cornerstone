@@ -43,6 +43,10 @@ const Forms = (() => {
           F('state', 'text', { req: 1, def: 'TX', ac: 'address-level1' }), F('zip', 'text', { req: 1, ac: 'postal-code' }),
           F('homePhone', 'tel'), F('cell', 'tel', { req: 1, ac: 'tel' }), F('email', 'email', { req: 1, ac: 'email' }),
           F('church', 'text', { w: 1 }), F('divorced', 'radio', { opts: YN, w: 1 })] },
+        // F-1 students: the office then invites the parent to upload the I-20 documents in the Family Portal
+        { k: 'fm.s.intl', fields: [F('intl', 'check', { w: 1 }), F('intlNote', 'note', { key: 'fm.intlNote', w: 1, when: ['intl', true] }),
+          F('citizenship', 'text', { req: 1, when: ['intl', true] }), F('residence', 'text', { req: 1, when: ['intl', true] }),
+          F('arrival', 'date', { when: ['intl', true] }), F('transfer', 'radio', { req: 1, w: 1, opts: YN, when: ['intl', true] })] },
         { k: 'fm.s.father', fields: parent('fa') },
         { k: 'fm.s.mother', fields: parent('mo') },
         { k: 'fm.s.kids', repeat: { id: 'kid', min: 0, max: 6, item: 'fm.kidN', add: 'fm.add.kid' }, fields: [F('kidName', 'text', { req: 1 }), F('kidGrade')] },
@@ -494,6 +498,7 @@ ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></
   }
   // after Submit the form gives way to a confirmation (or, if filing failed, what to do instead)
   // with the PDF copy; the answers stay in the tab until a new application is started
+  const I20_ITEMS = ['passport', 'funds', 'sponsor', 'records', 'immun', 'transfer'];   // same list as the portal
   function thanks(r, fresh) {
     const root = document.getElementById('fm-application'); if (!root) return;
     const ok = r === 'sent', names = (ST.application.stu || []).map(x => [x.first, x.last].filter(Boolean).join(' ')).filter(Boolean);
@@ -502,6 +507,7 @@ ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></
     box.innerHTML = `<h3 tabindex="-1">${esc(tt(ok ? 'fm.thanksH' : 'fm.failH'))}</h3>
 ${names.length ? `<p class="fm-names">${names.map(esc).join(' · ')}</p>` : ''}
 <p>${esc(tt(ok ? 'fm.thanksNext' : 'fm.notFiled'))}</p>
+${ok && ST.application.intl ? `<div class="fm-i20"><h4>${esc(tt('fm.i20.h'))}</h4><p>${esc(tt('fm.i20.p'))}</p><ol>${I20_ITEMS.map(k => `<li>${esc(tt('fm.i20.' + k))}</li>`).join('')}</ol></div>` : ''}
 <div class="inq-foot"><button class="btn k" type="button" data-act="pdf">${esc(tt('fm.pdfCopy'))}</button>${ok
   ? `<button class="btn o" type="button" data-act="new">${esc(tt('fm.newApp'))}</button>`
   : `<button class="btn o" type="button" data-act="back">${esc(tt('fm.back'))}</button>`}</div>`;

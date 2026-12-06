@@ -479,6 +479,57 @@ begin
 end $$;
 reset role;
 
+-- ======================================================== I-20 documents (parent linked before enrollment)
+insert into public.applications (lang, answers) values ('en', '{"stu": [{"first": "Intl", "last": "Applicant", "grade": "9"}], "intl": true}');
+insert into public.admissions (id, first_name, last_name, grade, guardian, stage, i20, parent_id)
+  values ('e2000000-0000-4000-8000-000000000001', 'Visa', 'Student', 10, 'Kim', 'applied', true, '11111111-1111-4111-8111-111111111111'),
+         ('e2000000-0000-4000-8000-000000000002', 'Other', 'Family', 8, 'Someone', 'applied', true, null);
+do $$ begin
+  assert (select i20 from public.admissions where first_name = 'Intl'), 'the application''s I-20 answer marks the card';
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.my_i20()) = 1 and (select first_name from public.my_i20()) = 'Visa', 'kim lists her I-20 admission';
+  assert not exists (select 1 from public.admissions), 'kim still cannot read the admissions board';
+  assert tst.err($q$insert into storage.objects (bucket_id, name) values ('i20', 'e2000000-0000-4000-8000-000000000001/passport-1.pdf')$q$) = 'ok', 'kim uploads a file to her folder';
+  assert tst.err($q$insert into storage.objects (bucket_id, name) values ('i20', 'e2000000-0000-4000-8000-000000000002/passport-1.pdf')$q$) = '42501', 'kim cannot upload to another family''s folder';
+  assert tst.err($q$insert into public.i20_docs (admission_id, item, file_path, file_name, status) values ('e2000000-0000-4000-8000-000000000001', 'passport', 'e2000000-0000-4000-8000-000000000001/passport-1.pdf', 'passport.pdf', 'accepted')$q$) = 'ok', 'kim records the upload';
+  assert (select status from public.i20_docs) = 'uploaded', 'a family cannot mark its own file accepted';
+  assert tst.err($q$insert into public.i20_docs (admission_id, item, file_path, file_name) values ('e2000000-0000-4000-8000-000000000002', 'passport', 'e2000000-0000-4000-8000-000000000002/x.pdf', 'x.pdf')$q$) = '42501', 'kim cannot add to another admission';
+  assert tst.err($q$insert into public.i20_docs (admission_id, item, file_path, file_name) values ('e2000000-0000-4000-8000-000000000001', 'funds', 'e2000000-0000-4000-8000-000000000002/x.pdf', 'x.pdf')$q$) = '23514', 'the file must sit in the admission''s folder';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '22222222-2222-4222-8222-222222222222')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.i20_docs), 'park cannot see kim''s I-20 documents';
+  assert not exists (select 1 from public.my_i20()), 'park has no I-20 admission';
+  assert not exists (select 1 from storage.objects where bucket_id = 'i20'), 'park cannot read the files';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '33333333-3333-4333-8333-333333333333')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert not exists (select 1 from public.i20_docs), 'teachers do not see I-20 documents';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '55555555-5555-4555-8555-555555555555')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from storage.objects where bucket_id = 'i20') = 1, 'office reads the files';
+  assert tst.n($q$update public.i20_docs set status = 'accepted', reviewed_at = now()$q$) = 1, 'office accepts a document';
+  assert (select status from public.i20_docs) = 'accepted', 'accepted stays accepted';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert tst.n($q$update public.i20_docs set file_name = 'other.pdf'$q$) = 0, 'kim cannot replace an accepted document';
+  assert tst.n('delete from public.i20_docs') = 0, 'kim cannot delete an accepted document';
+end $$;
+reset role;
+
 -- every public table has RLS on
 do $$ begin
   assert not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity), 'every public table has RLS enabled';

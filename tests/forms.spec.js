@@ -62,13 +62,15 @@ test('application: validates, estimates tuition, downloads a completed PDF', asy
   await expect(page.locator('#fm-application-routing')).toHaveValue('');
   // "Email to the office" also files the application (without bank numbers) for the office's admissions board
   let posted = null, posts = 0;
-  await page.route(SUPABASE + '/rest/v1/applications', r => { posts++; posted = r.request().postDataJSON(); r.fulfill({ status: 201, body: '' }) });
+  await page.route(SUPABASE + '/functions/v1/submit-application', r => { posts++; posted = r.request().postDataJSON(); r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }) });
+  await expect(page.locator('#application-captcha')).toHaveText('captcha ok (ko)');
   await page.fill('#fm-application-routing', '111000025');
   await page.fill('#fm-application-account', '000123');
   await Promise.all([page.waitForEvent('download'), f.locator('[data-act="send"]').click()]);
   await expect(f).toHaveAttribute('data-received', 'yes');
   await expect(page.locator('#fm-application-done')).toContainText('입학신청서가 접수되었습니다');
   expect(posted.lang).toBe('ko');
+  expect(posted.token).toBe('test-token');
   expect(posted.answers.stu.map(x => `${x.first} ${x.grade} ${x.program}`)).toEqual(['Minjun 3 full', 'Seoyeon K core']);
   expect(posted.answers.email).toBe('parent@example.com');
   expect(posted.answers.routing).toBeUndefined();

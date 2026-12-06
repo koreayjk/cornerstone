@@ -1,4 +1,4 @@
-// Supabase pieces that run outside the database: the invite-user Edge Function's input
+// Supabase pieces that run outside the database: the invite-user and submit-application Edge Functions' input
 // validation (the same file Deno runs) and the multilingual Auth email templates.
 const { test, expect } = require('./fixtures');
 const fs = require('fs');
@@ -24,6 +24,25 @@ test.describe('supabase edge + email', () => {
     bad({ email: 'a@b.co', full_name: 'X', role: 'parent' }, 'at least one student');
     bad({ email: 'a@b.co', full_name: 'X', role: 'parent', student_ids: ['1; drop table'] }, 'student UUIDs');
     bad({ email: 'a@b.co', full_name: 'X', role: 'admin', student_ids: [sid] }, 'only parents');
+  });
+
+  test('submit-application validates its input and drops bank numbers', async () => {
+    const { validateApplication } = await import(pathToFileURL(path.join(ROOT, 'supabase/functions/submit-application/validate.mjs')).href);
+    const answers = { stu: [{ first: 'Demo', last: 'Applicant', grade: 'K' }, { first: 'Two', last: 'Applicant', grade: '12' }], email: 'family@example.com', routing: '111000025', account: '000123' };
+    const ok = validateApplication({ answers, lang: 'ko', token: 'test-token' });
+    expect(ok.ok).toBe(true);
+    expect(ok.value.answers.routing).toBeUndefined();
+    expect(ok.value.answers.account).toBeUndefined();
+    expect(ok.value.answers.email).toBe('family@example.com');
+    expect(validateApplication({ answers, token: 't' }).value.lang).toBe('en');
+    const bad = (body, msg) => { const r = validateApplication(body); expect(r.ok).toBe(false); expect(r.errors.join(' | ')).toContain(msg) };
+    bad(null, 'object');
+    bad({ answers }, 'captcha token missing');
+    bad({ answers, token: 't', lang: 'fr' }, 'unknown language');
+    bad({ answers: { stu: [] }, token: 't' }, 'one to four students');
+    bad({ answers: { stu: [{ first: 'A', last: '', grade: '2' }] }, token: 't' }, 'student 1: name');
+    bad({ answers: { stu: [{ first: 'A', last: 'B', grade: '13' }] }, token: 't' }, 'student 1: grade');
+    bad({ answers: { stu: [{ first: 'A', last: 'B', grade: '2' }], note: 'x'.repeat(70000) }, token: 't' }, 'too large');
   });
 
   // tiny emulator for the one Go-template construct the templates use:

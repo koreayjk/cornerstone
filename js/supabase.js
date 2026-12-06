@@ -5,7 +5,11 @@
 // Usage (step 4+):  const sb = await getSupabase();  const { data } = await sb.from('announcements').select();
 window.CCA_SUPABASE = {
   url: 'https://ypownocwwezwgulhlyny.supabase.co',
-  anonKey: 'sb_publishable_gpLAsFSsErIodS4CkKgqPQ_1nQk7tFL'   // publishable key (public by design)
+  anonKey: 'sb_publishable_gpLAsFSsErIodS4CkKgqPQ_1nQk7tFL',  // publishable key (public by design)
+  // Cloudflare Turnstile site key for the online application (public by design; its secret lives in
+  // the submit-application Edge Function's secrets as TURNSTILE_SECRET). Widget "Cornerstone application",
+  // hostnames koreayjk.github.io and cornerstone-christian-academy.com (the school's domain).
+  turnstileSiteKey: '0x4AAAAAAGhx3WOJR1_snu6F'
 };
 
 let supabasePromise = null;
@@ -38,14 +42,15 @@ function loadPublicEvents() {
 // a row's text in the current language (translations: {"ko": {"title", "note"}, ...})
 const eventText = (row, field, lang) => (row.translations && row.translations[lang] && row.translations[lang][field]) || row[field] || '';
 
-// Online application (forms/): saved for the office without signing in. Insert only (RLS), so
-// nothing comes back; the office sees it on the portal's admissions board. Resolves to true or false.
-function submitApplication(answers, lang) {
+// Online application (forms/): filed for the office without signing in, through the submit-application
+// Edge Function, which checks the captcha token and saves it; the office sees it on the portal's
+// admissions board. Resolves to true or false.
+function submitApplication(answers, lang, token) {
   const { url, anonKey } = window.CCA_SUPABASE;
-  if (!url || !anonKey || typeof fetch !== 'function') return Promise.resolve(false);
-  return fetch(`${url}/rest/v1/applications`, {
+  if (!url || !anonKey || !token || typeof fetch !== 'function') return Promise.resolve(false);
+  return fetch(`${url}/functions/v1/submit-application`, {
     method: 'POST',
-    headers: { apikey: anonKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-    body: JSON.stringify({ answers, lang })
+    headers: { apikey: anonKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ answers, lang, token })
   }).then(r => r.ok).catch(() => false);
 }

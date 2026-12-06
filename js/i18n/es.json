@@ -643,6 +643,8 @@
   "fm.english": "Responda con letras del alfabeto inglés (sin caracteres especiales de otros alfabetos): los registros de la escuela se guardan en inglés.",
   "fm.private": "Sus respuestas se guardan solo en esta pestaña hasta que la cierre. “Enviar por correo a la oficina” también envía la solicitud a la oficina de admisiones de la escuela. Los números bancarios nunca se guardan ni se envían.",
   "fm.received": "La oficina de la escuela recibió su solicitud.",
+  "fm.captcha": "Complete la verificación de seguridad debajo del formulario para enviar la solicitud en línea. Aún puede enviar el PDF por correo.",
+  "fm.notFiled": "No se pudo enviar la solicitud en línea. Envíe el PDF por correo electrónico.",
   "fm.pdf": "Descargar PDF completo",
   "fm.send": "Enviar por correo a la oficina",
   "fm.clear": "Borrar formulario",

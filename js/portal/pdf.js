@@ -110,7 +110,7 @@ async function buildDocPdf(c) {
   };
   y -= 30;
   paragraph([{ t: c.salutation }]);
-  c.body.forEach(paragraph);
+  c.body.forEach(runs => paragraph(runs));
   if (c.table) {                                   // grades table (report card / transcript)
     const tb = c.table, xs = [L]; tb.widths.forEach(w => xs.push(xs[xs.length - 1] + w * W));
     const cell = (txt, i, font, color, sz = 9.5) => {
@@ -139,24 +139,16 @@ async function buildDocPdf(c) {
   page.drawText(c.signer, { x: L, y: sigY, size: 21, font: F.serifI, color: navy });
   page.drawLine({ start: { x: L, y: sigY - 10 }, end: { x: L + 240, y: sigY - 10 }, thickness: 0.6, color: rgb(0.74, 0.72, 0.66) });
   y = sigY - 23; spaced(c.signerLine, L, 7.3, F.sans, muted, 0.35);
-  if (!c.unofficial) drawSeal(R - 52, sigY + 14);
+  if (!c.unofficial) await drawSeal(R - 54, sigY + 4);
   return doc.save();
 
-  // the embossed seal: double rim, the school's name around it, the crest in the middle
-  function drawSeal(cx, cy) {
-    page.drawCircle({ x: cx, y: cy, size: 46, borderColor: goldInk, borderWidth: 1.3 });
-    page.drawCircle({ x: cx, y: cy, size: 42.5, borderColor: goldInk, borderWidth: 0.5 });
-    page.drawCircle({ x: cx, y: cy, size: 28, borderColor: goldInk, borderWidth: 0.5 });
-    const rim = 'BRAZOS VALLEY • CORNERSTONE CHRISTIAN ACADEMY • ', z = 6.2, r = 32.5;
-    const ws = [...rim].map(ch => F.sansB.widthOfTextAtSize(ch, z)), gap = (2 * Math.PI * r - ws.reduce((a, b) => a + b, 0)) / rim.length;
-    let th = -Math.PI / 2 + 0.35;                           // start at the left, run clockwise over the top
-    [...rim].forEach((ch, i) => {
-      const a = th;                                         // angle from the top, clockwise
-      page.drawText(ch, { x: cx + r * Math.sin(a), y: cy + r * Math.cos(a), size: z, font: F.sansB, color: goldInk, rotate: degrees(-a * 180 / Math.PI) });
-      th += (ws[i] + gap) / r;
-    });
-    page.drawImage(crest, { x: cx - 10 * CREST_RATIO, y: cy - 1, width: 20 * CREST_RATIO, height: 20 });
-    [['OFFICIAL SEAL', cy - 10], ['· 2002 ·', cy - 18]].forEach(([tx, yy]) => { const sv = y; y = yy; spaced(tx, cx - spacedW(tx, 4.6, F.sansB, 0.9) / 2, 4.6, F.sansB, goldInk, 0.9); y = sv });
+  // the school's gold foil seal (img/seal-cert.png, built by tools/seal), slightly turned like a pressed seal
+  async function drawSeal(cx, cy) {
+    const seal = await doc.embedPng(await fetch('../img/seal-cert.png').then(r => { if (!r.ok) throw new Error('seal load failed'); return r.arrayBuffer() }));
+    const z = 104, a = -7 * Math.PI / 180;
+    // drawImage rotates about its lower-left corner: place that corner so the centre lands on (cx, cy)
+    const hx = z / 2, x = cx - (hx * Math.cos(a) - hx * Math.sin(a)), y0 = cy - (hx * Math.sin(a) + hx * Math.cos(a));
+    page.drawImage(seal, { x, y: y0, width: z, height: z, rotate: degrees(-7) });
   }
 }
 

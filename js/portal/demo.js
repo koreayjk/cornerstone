@@ -770,17 +770,30 @@ const r = findReq(id); if (S.role === 'parent' && !r.unofficial) r.dl = true;
 const c = docContent(r), para = runs => `<p>${runs.map(x => x.b ? `<b>${esc(x.t)}</b>` : esc(x.t)).join('')}</p>`;
 document.getElementById('doc').innerHTML = `
 <div class="doc-actions"><button onclick="closeModal()">${esc(t('docm.close'))}</button><button onclick="window.print()">${esc(t('docm.print'))}</button><button class="pri" onclick="downloadDocPdf(${typeof r.id === 'string' ? `'${r.id}'` : r.id}, this)">${esc(t('docm.pdf'))}</button></div>
-<div lang="en">
-<div class="lh"><svg viewBox="0 0 44 52"><use href="#crest"/></svg>
-<div><b>${esc(c.school)}</b><small>${esc(c.address)}</small></div></div>
-<p style="text-align:right">${esc(c.date)}<br><small style="color:#888">Ref. ${esc(c.ref)}</small></p>
-<h2>${esc(c.title)}</h2>
+<div lang="en" class="cert${c.unofficial ? ' cert-unoff' : ''}">
+<svg class="cert-wm" viewBox="0 0 140 200" aria-hidden="true"><use href="#crest"/></svg>
+<header class="cert-h"><svg class="cert-crest" viewBox="0 0 140 200" role="img" aria-label="School crest"><use href="#crest"/></svg>
+<small class="cert-k">${esc(certSplit(c.school)[0])}</small><b>${esc(certSplit(c.school)[1])}</b><small class="cert-k">Est. 2002 · Bryan, Texas</small>
+<i class="cert-orn" aria-hidden="true"><span></span></i></header>
+<h2>${esc(c.title)}</h2><p class="cert-office">Office of the Registrar</p>
+<dl class="cert-meta"><div><dt>Date</dt><dd>${esc(c.date)}</dd></div><div><dt>Reference</dt><dd>${esc(c.ref)}</dd></div></dl>
 ${c.unofficial ? '<p class="unoff">FOR FAMILY REFERENCE · NOT A CERTIFIED RECORD</p>' : ''}<p>${esc(c.salutation)}</p>${c.body.map(para).join('')}${c.table ? `<table class="doc-t"><tr>${c.table.cols.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${c.table.rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>${c.table.foot.map(f => `<p class="doc-foot">${esc(f)}</p>`).join('')}` : ''}
 <p>${esc(c.closing)}</p>
-<div class="sig"><div><p style="margin:0">Sincerely,</p><div style="font-family:var(--serif);font-style:italic;font-size:30px;margin:18px 0 4px;color:var(--navy)">${esc(c.signer)}</div><p style="margin:0;border-top:1px solid #ccc;padding-top:6px;font-size:12px">${esc(c.signerLine)}</p></div>
-${c.unofficial ? '' : '<div class="seal">Official<br>Cornerstone<br>Seal<br>· 2002 ·</div>'}</div>
-<p style="margin-top:40px;font-size:11px;color:#777;text-align:center">${esc(c.demo)}</p></div>`;
+<div class="sig"><div class="sig-b"><p>Sincerely,</p><div class="sig-n">${esc(c.signer)}</div><p class="sig-l">${esc(c.signerLine)}</p></div>
+${c.unofficial ? '' : certSeal()}</div>
+<footer class="cert-f"><p>${esc(c.address)} · office@bvcca.com</p><p>${esc(c.demo)}</p></footer></div>`;
 openModal();
+}
+// "Brazos Valley Cornerstone Christian Academy" -> ["Brazos Valley", "Cornerstone Christian Academy"]
+const certSplit = name => { const m = name.match(/^(Brazos Valley)\s+(.*)$/); return m ? [m[1], m[2]] : ['', name] };
+// the embossed seal: the school's name around the rim, the crest in the middle
+function certSeal() {
+  return `<svg class="seal" viewBox="0 0 120 120" role="img" aria-label="Official seal of Brazos Valley Cornerstone Christian Academy">
+<defs><path id="sealPath" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0"/></defs>
+<circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="60" cy="60" r="53" fill="none" stroke="currentColor" stroke-width=".6"/>
+<circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width=".6"/>
+<text font-size="7" font-weight="700" fill="currentColor"><textPath href="#sealPath" textLength="272" lengthAdjust="spacing">BRAZOS VALLEY ✦ CORNERSTONE CHRISTIAN ACADEMY ✦</textPath></text>
+<use href="#crest" x="50" y="30" width="20" height="29"/><text x="60" y="71" text-anchor="middle" font-size="5.6" letter-spacing="1.2" font-weight="700" fill="currentColor">OFFICIAL SEAL</text><text x="60" y="81" text-anchor="middle" font-size="5.6" letter-spacing="1.2" font-weight="700" fill="currentColor">· 2002 ·</text></svg>`;
 }
 function openModal() { const m = document.getElementById('docModal'); m._back = document.activeElement; m.classList.add('open'); m.querySelector('.doc-actions button').focus() }
 function closeModal() { const m = document.getElementById('docModal'); m.classList.remove('open'); if (m._back && m._back.focus) m._back.focus() }

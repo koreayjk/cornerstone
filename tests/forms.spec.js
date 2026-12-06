@@ -4,17 +4,23 @@ const { open, layoutIssues, axe } = require('./helpers');
 
 const pdfOf = async dl => { const fs = require('fs'); const b = fs.readFileSync(await dl.path()); return b };
 
-test('application: validates, estimates tuition, downloads a completed PDF', async ({ page }) => {
+test('application: validates, estimates tuition, files it online, then offers the PDF', async ({ page }) => {
   const problems = await open(page, 'forms/', 'ko');
   const f = page.locator('#fm-application');
+  let posted = null, posts = 0;
+  await page.route(SUPABASE + '/functions/v1/submit-application', r => { posts++; posted = r.request().postDataJSON(); r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }) });
   await expect(f.locator('legend.fm-h').first()).toHaveText('학생');
+  // before filing: Submit only, with the captcha above it; the PDF and email come later
+  await expect(page.locator('#fm-application-cap')).toHaveText('captcha ok (ko)');
+  await expect(f.locator('[data-act="pdf"]')).toBeHidden();
+  await expect(f.locator('[data-act="send"]')).toHaveCount(0);
   // empty submit: errors, focus on the first one
-  await f.locator('[data-act="pdf"]').click();
+  await f.locator('[data-act="submit"]').click();
   await expect(page.locator('#fm-application-err')).toBeVisible();
   await expect(page.locator('#fm-application-stu0-first')).toBeFocused();
   // Korean letters are refused (the PDF is in English)
   await page.fill('#fm-application-stu0-first', '민준');
-  await f.locator('[data-act="pdf"]').click();
+  await f.locator('[data-act="submit"]').click();
   await expect(page.locator('#fm-application-stu0-first-e')).toHaveText('영문으로 입력해 주세요');
   await page.fill('#fm-application-stu0-first', 'Minjun');
   await page.fill('#fm-application-stu0-last', 'Testfamily');
@@ -33,8 +39,9 @@ test('application: validates, estimates tuition, downloads a completed PDF', asy
   await f.locator('#fm-application-stu1-program input[value="core"]').check();
   for (const [id, v] of [['street', '1 Example Lane'], ['city', 'Bryan'], ['zip', '77801'], ['cell', '555-0100'], ['email', 'parent@example.com'], ['initMed', 'AT'], ['initPol', 'AT'], ['signature', 'Alex Testfamily'], ['initLate', 'AT']])
     await page.fill('#fm-application-' + id, v);
-  // bank section appears only with the draft authorization
+  // bank section appears only with the draft authorization (hidden answers are not required either)
   await expect(page.locator('#fm-application-acctNames')).toBeHidden();
+  await expect(page.locator('#fm-application-routing')).toBeDisabled();
   await f.locator('#fm-application-draft input[value="draftYes"]').check();
   await expect(page.locator('#fm-application-acctNames')).toBeVisible();
   await page.fill('#fm-application-acctNames', 'Alex Testfamily');
@@ -46,27 +53,12 @@ test('application: validates, estimates tuition, downloads a completed PDF', asy
   await f.locator('[data-calc]').click();
   await expect(page.locator('#fm-application-total')).toHaveValue('14825.39');
   await expect(page.locator('#fm-application-monthly')).toHaveValue('1482.54');
-  await f.locator('[data-act="pdf"]').click();
+  await f.locator('[data-act="submit"]').click();
   await expect(page.locator('#fm-application-routing-e')).toHaveText('라우팅 번호는 9자리 숫자입니다');
+  expect(posts).toBe(0);
   await page.fill('#fm-application-routing', '111000025');
-  const [dl] = await Promise.all([page.waitForEvent('download'), f.locator('[data-act="pdf"]').click()]);
-  expect(dl.suggestedFilename()).toBe('CCA-Application-2026-27-Testfamily.pdf');
-  const b = await pdfOf(dl);
-  expect(b.subarray(0, 5).toString()).toBe('%PDF-');
-  expect(b.length).toBeGreaterThan(5000);
-  await expect(page.locator('#fm-application-done')).toContainText('CCA-Application-2026-27-Testfamily.pdf');
-  // answers survive a reload in this tab, bank numbers do not
-  await page.reload();
-  await page.waitForFunction(() => document.querySelector('#fm-application-stu1-first'));
-  await expect(page.locator('#fm-application-stu1-first')).toHaveValue('Seoyeon');
-  await expect(page.locator('#fm-application-routing')).toHaveValue('');
-  // "Email to the office" also files the application (without bank numbers) for the office's admissions board
-  let posted = null, posts = 0;
-  await page.route(SUPABASE + '/functions/v1/submit-application', r => { posts++; posted = r.request().postDataJSON(); r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }) });
-  await expect(page.locator('#application-captcha')).toHaveText('captcha ok (ko)');
-  await page.fill('#fm-application-routing', '111000025');
-  await page.fill('#fm-application-account', '000123');
-  await Promise.all([page.waitForEvent('download'), f.locator('[data-act="send"]').click()]);
+  // Submit files it with the office (without bank numbers) ...
+  await f.locator('[data-act="submit"]').click();
   await expect(f).toHaveAttribute('data-received', 'yes');
   await expect(page.locator('#fm-application-done')).toContainText('입학신청서가 접수되었습니다');
   expect(posted.lang).toBe('ko');
@@ -75,8 +67,21 @@ test('application: validates, estimates tuition, downloads a completed PDF', asy
   expect(posted.answers.email).toBe('parent@example.com');
   expect(posted.answers.routing).toBeUndefined();
   expect(posted.answers.account).toBeUndefined();
-  // the same answers are not filed twice
-  await Promise.all([page.waitForEvent('download'), f.locator('[data-act="send"]').click()]);
+  // ... and then offers the completed PDF as the family's copy
+  const [dl] = await Promise.all([page.waitForEvent('download'), f.locator('[data-act="pdf"]').click()]);
+  expect(dl.suggestedFilename()).toBe('CCA-Application-2026-27-Testfamily.pdf');
+  const b = await pdfOf(dl);
+  expect(b.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(b.length).toBeGreaterThan(5000);
+  await expect(page.locator('#fm-application-done')).toContainText('CCA-Application-2026-27-Testfamily.pdf');
+  // answers survive a reload in this tab, bank numbers do not; the same answers are not filed twice
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('#fm-application-stu1-first'));
+  await expect(page.locator('#fm-application-stu1-first')).toHaveValue('Seoyeon');
+  await expect(page.locator('#fm-application-routing')).toHaveValue('');
+  await page.fill('#fm-application-routing', '111000025');
+  await page.fill('#fm-application-account', '000123');
+  await f.locator('[data-act="submit"]').click();
   await expect(page.locator('#fm-application-done')).toContainText('접수되었습니다');
   expect(posts).toBe(1);
   expect(problems).toEqual([]);
@@ -118,7 +123,7 @@ test('teacher recommendation and statement of cooperation: PDF and email to the 
 test('forms page: every language, layout and accessibility', async ({ page }) => {
   for (const lang of ['en', 'ko', 'zh', 'es']) {
     const problems = await open(page, 'forms/', lang);
-    await page.locator('#fm-application [data-act="pdf"]').click(); // show the error state too
+    await page.locator('#fm-application [data-act="submit"]').click(); // show the error state too
     await page.locator('#fm-application-draft input').first().check();
     expect(await layoutIssues(page), lang).toEqual([]);
     expect(problems, lang).toEqual([]);

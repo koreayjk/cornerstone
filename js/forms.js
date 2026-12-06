@@ -4,9 +4,9 @@
 // Labels follow the UI language; the PDF is always in English, like the school's records,
 // so answers must be in English letters (pdf-lib's standard fonts are WinAnsi only).
 // Answers stay in sessionStorage for this tab (bank numbers never). "Email to the office" shares the
-// PDF (mobile) or downloads it and opens a pre-filled email; for the application it also saves the
-// answers (without bank numbers) to the school's database, where the office's admissions board shows them.
-// That filing needs the Cloudflare Turnstile check under the application (loaded with that tab only).
+// PDF (mobile) or downloads it and opens a pre-filled email. The application has "Submit application" instead:
+// after the Cloudflare Turnstile check above the buttons it files the answers (without bank numbers) with
+// the school, where the office's admissions board shows them.
 const Forms = (() => {
   const OFFICE = 'office@bvcca.com';
   const PDFLIB_URL = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
@@ -174,16 +174,20 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
   }
   return `<fieldset class="fm-sec" data-sec="${si}"${when}>${head}${s.calc ? `<div class="fm-calc"><button type="button" class="btn o" data-calc="1">${esc(tt('fm.calc'))}</button><small>${esc(tt('fm.calcNote'))}</small><p class="fm-hint" id="fm-${formId}-calc" role="status"></p></div>` : ''}<div class="inq-grid">${s.fields.map(f => fieldHtml(formId, f, v[f.id])).join('')}</div></fieldset>`;
 }).join('\n')}
-<div class="inq-foot"><button class="btn k" type="submit" data-act="pdf">${esc(tt('fm.pdf'))}</button><button class="btn o" type="button" data-act="send">${esc(tt('fm.send'))}</button><button class="fm-clear" type="button" data-act="clear">${esc(tt('fm.clear'))}</button><span class="inq-note">${esc(tt('fm.req'))}</span></div>
+${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></div>` : ''}
+<div class="inq-foot">${formId === 'application' ? `<button class="btn k" type="button" data-act="submit">${esc(tt('fm.submit'))}</button>` : ''}<button class="btn ${formId === 'application' ? 'o' : 'k'}" type="submit" data-act="pdf"${formId === 'application' && !appDone ? ' hidden' : ''}>${esc(tt('fm.pdf'))}</button>${formId === 'application' ? '' : `<button class="btn o" type="button" data-act="send">${esc(tt('fm.send'))}</button>`}<button class="fm-clear" type="button" data-act="clear">${esc(tt('fm.clear'))}</button><span class="inq-note">${esc(tt('fm.req'))}</span></div>
 <p class="inq-done" id="fm-${formId}-done" role="status" hidden></p>
 </form>`;
     refreshWhen(formId);
+    if (formId === 'application') mountCaptcha();
   }
   function refreshWhen(formId) {
     const v = ST[formId], root = document.getElementById('fm-' + formId);
     root.querySelectorAll('[data-when]').forEach(el => {
       const [k, val] = el.dataset.when.split(':');
       el.hidden = !isOn([k, val === 'true' ? true : val], v);
+      // hidden answers are not asked for: no required flag on them for the browser either
+      el.querySelectorAll('input,select,textarea').forEach(i => { i.disabled = el.hidden });
     });
   }
 
@@ -414,11 +418,15 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
       .concat(form.summary(v), ['', 'Thank you.']).join('\n');
     return `mailto:${OFFICE}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
-  // ---- captcha (Cloudflare Turnstile) for filing the application online ------------------
-  // It sits outside the re-rendered form, so a check survives added students; the language follows the page.
+  // ---- captcha (Cloudflare Turnstile) and "Submit application" -------------------------
+  // The widget sits above the buttons and is drawn again whenever the form is (new students, language);
+  // a solved token is kept in tsToken, which outlives the widget. A token works once and for 5 minutes.
   const TS_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
   const TS_LANG = { en: 'en', ko: 'ko', zh: 'zh-cn', es: 'es' };
-  let tsLoading = null, tsWidget = null, tsToken = '', tsLang = null;
+  // the application's PDF (a copy for the family) is offered once it is filed (or if filing failed)
+  let appDone = '';
+  let tsLoading = null, tsWidget = null, tsToken = '', tsAt = 0, tsWait = [];
+  const tokenFresh = () => tsToken && Date.now() - tsAt < 280e3 ? tsToken : '';
   function loadTurnstile() {
     if (!tsLoading) tsLoading = new Promise((res, rej) => {
       if (window.turnstile) return res(window.turnstile);
@@ -430,32 +438,51 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
     return tsLoading;
   }
   async function mountCaptcha() {
-    const el = document.getElementById('application-captcha'), key = (window.CCA_SUPABASE || {}).turnstileSiteKey;
-    const lang = TS_LANG[I18N.lang] || 'en';
-    if (!el || !key || (tsWidget != null && tsLang === lang)) return;
+    const key = (window.CCA_SUPABASE || {}).turnstileSiteKey;
+    if (!key || !document.getElementById('fm-application-cap')) return;
     try {
-      const ts = await loadTurnstile();
-      if (tsWidget != null) { ts.remove(tsWidget); tsWidget = null }
-      tsToken = ''; tsLang = lang;
-      tsWidget = ts.render(el, { sitekey: key, language: lang, size: 'flexible', action: 'application',
-        callback: v => { tsToken = v }, 'expired-callback': () => { tsToken = '' }, 'error-callback': () => { tsToken = '' } });
+      const ts = await loadTurnstile(), el = document.getElementById('fm-application-cap');
+      if (!el || el.childElementCount) return;
+      if (tsWidget != null) try { ts.remove(tsWidget) } catch (e) {}
+      tsToken = '';
+      tsWidget = ts.render(el, { sitekey: key, language: TS_LANG[I18N.lang] || 'en', size: 'flexible', action: 'application',
+        callback: v => { tsToken = v; tsAt = Date.now(); tsWait.splice(0).forEach(f => f(v)) },
+        'expired-callback': () => { tsToken = '' }, 'error-callback': () => { tsToken = '' } });
     } catch (e) { console.warn('captcha unavailable', e) }
   }
-  // the application goes straight to the office's admissions board (once per set of answers):
-  // resolves to 'sent', 'captcha' (the check isn't done) or 'failed'
+  // the token, waiting for the check to finish (it usually passes by itself; sometimes it asks for a click)
+  function captchaToken(ms = 90e3) {
+    const now = tokenFresh(); if (now) return Promise.resolve(now);
+    if (window.turnstile && tsWidget != null) { const r = window.turnstile.getResponse(tsWidget); if (r) return Promise.resolve(r) }
+    return new Promise(res => { tsWait.push(res); setTimeout(() => res(''), ms) });
+  }
+  // files the application with the office (once per set of answers): 'sent', 'captcha' or 'failed'
   async function submitOnline(formId) {
     if (formId !== 'application' || typeof submitApplication !== 'function') return 'failed';
     const form = FORMS[formId], out = JSON.parse(JSON.stringify(ST[formId]));
     for (const s of form.sections) for (const f of s.fields) if (f.secret) delete out[f.id];
     const key = store(formId) + '.sent', sig = JSON.stringify(out);
     try { if (sessionStorage.getItem(key) === sig) return 'sent' } catch (e) {}
-    const token = tsToken || (window.turnstile && tsWidget != null ? window.turnstile.getResponse(tsWidget) : '');
+    const token = await captchaToken();
     if (!token) return 'captcha';
     const ok = await submitApplication(out, I18N.lang, token);
-    // a token works once: get a fresh one for any later change
     tsToken = ''; if (window.turnstile && tsWidget != null) try { window.turnstile.reset(tsWidget) } catch (e) {}
     if (ok) try { sessionStorage.setItem(key, sig) } catch (e) {}
     return ok ? 'sent' : 'failed';
+  }
+  async function submit(formId, btn) {
+    const bad = validate(formId);
+    if (bad.length) { document.getElementById(bad[0]).focus(); return }
+    const done = document.getElementById(`fm-${formId}-done`), root = document.getElementById('fm-' + formId);
+    btn.disabled = true; done.hidden = false; done.textContent = tt('fm.checking');
+    const r = await submitOnline(formId);
+    btn.disabled = false;
+    root.dataset.received = r === 'sent' ? 'yes' : 'no'; // exposed for tests
+    done.textContent = tt(r === 'sent' ? 'fm.received' : r === 'captcha' ? 'fm.captcha' : 'fm.notFiled');
+    if (r !== 'captcha') {
+      appDone = r;
+      root.querySelector('[data-act="pdf"]').hidden = false;
+    }
   }
   async function finish(formId, send) {
     const bad = validate(formId);
@@ -467,20 +494,15 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
     const root = document.getElementById('fm-' + formId);
     root.dataset.pdfName = name; // exposed for tests
     if (send) {
-      // saved in parallel: the share sheet must open while the click still counts as a user gesture
-      const sub = formId !== 'application' ? Promise.resolve('') : submitOnline(formId).then(r => {
-        root.dataset.received = r === 'sent' ? 'yes' : 'no';
-        return tt(r === 'sent' ? 'fm.received' : r === 'captcha' ? 'fm.captcha' : 'fm.notFiled') + ' ';
-      });
       const file = typeof File !== 'undefined' ? new File([bytes], name, { type: 'application/pdf' }) : null;
       root.dataset.mailto = mailto(formId);
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: FORMS[formId].pdfTitle, text: `For ${OFFICE}` }); done.hidden = false; done.textContent = (await sub) + tt('fm.shared'); return }
-        catch (e) { if (e.name === 'AbortError') { const pre = await sub; if (pre) { done.hidden = false; done.textContent = pre.trim() } return } }
+        try { await navigator.share({ files: [file], title: FORMS[formId].pdfTitle, text: `For ${OFFICE}` }); done.hidden = false; done.textContent = tt('fm.shared'); return }
+        catch (e) { if (e.name === 'AbortError') return }
       }
       download(bytes, name);
       location.href = root.dataset.mailto;
-      done.hidden = false; done.textContent = (await sub) + tt('fm.sendDone', { file: name });
+      done.hidden = false; done.textContent = tt('fm.sendDone', { file: name });
     } else {
       download(bytes, name);
       done.hidden = false; done.textContent = tt('fm.done', { file: name });
@@ -493,7 +515,6 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
     if (!FORMS[formId]) formId = 'application';
     if (ST[active] && document.getElementById('fm-' + active)) save(active);
     active = formId;
-    if (formId === 'application') mountCaptcha();
     document.querySelectorAll('.fm-panel').forEach(p => { p.hidden = p.id !== formId });
     document.querySelectorAll('.fm-tabs a').forEach(a => { const on = a.getAttribute('href') === '#' + formId; a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current') });
     render(formId);
@@ -503,7 +524,13 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
     if (!main) return;
     main.addEventListener('input', e => { const f = e.target.closest('form.fm'); if (!f) return; readInput(active, e.target); save(active); if (e.target.getAttribute('aria-invalid') === 'true') validate(active) });
     main.addEventListener('change', e => { const f = e.target.closest('form.fm'); if (!f) return; readInput(active, e.target); refreshWhen(active); save(active); if (e.target.closest('.bad,[aria-invalid="true"]')) validate(active) });
-    main.addEventListener('submit', e => { e.preventDefault(); finish(active, false) });
+    // Enter in a field: the application is submitted (its PDF comes after); the other forms download
+    main.addEventListener('submit', e => {
+      e.preventDefault();
+      if (active !== 'application') return finish(active, false);
+      const b = document.querySelector('#fm-application [data-act="submit"]');
+      if (b && !b.disabled) submit(active, b);
+    });
     main.addEventListener('click', e => {
       const b = e.target.closest('button');
       if (!b || !b.closest('form.fm')) return;
@@ -519,10 +546,12 @@ ${items.length < r.max ? `<button type="button" class="btn o fm-add" data-add="$
         const add = document.querySelector(`#fm-${active} [data-add="${g}"]`); if (add) add.focus();
       } else if (b.dataset.calc) calc(active);
       else if (b.dataset.act === 'send') finish(active, true);
+      else if (b.dataset.act === 'submit') submit(active, b);
+      else if (b.dataset.act === 'pdf' && active === 'application') { e.preventDefault(); finish(active, false) }
       else if (b.dataset.act === 'clear') {
         if (!confirm(tt('fm.clearQ'))) return;
         try { sessionStorage.removeItem(store(active)) } catch (e) {}
-        ST[active] = blankState(FORMS[active]); render(active);
+        ST[active] = blankState(FORMS[active]); if (active === 'application') appDone = ''; render(active);
       }
     });
     // site.js turns #links into smooth scrolls, so the tabs switch the form themselves

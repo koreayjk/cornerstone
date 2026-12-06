@@ -530,6 +530,31 @@ do $$ begin
 end $$;
 reset role;
 
+-- ======================================================== homeroom: Mrs. Allen is also Grace's homeroom teacher
+insert into public.classes (id, name, division, teacher_id, homeroom) values ('c0000000-0000-4000-8000-0000000000a1', 'Grade 10 Homeroom', 'upper', '44444444-4444-4444-8444-444444444444', true);
+insert into public.enrollments (student_id, class_id) values ('a0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-0000000000a1');
+select set_config('request.jwt.claims', json_build_object('sub', '44444444-4444-4444-8444-444444444444')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert exists (select 1 from public.students where first_name = 'Grace'), 'homeroom: sees her homeroom student';
+  assert (select count(*) from public.grades where student_id = 'a0000000-0000-4000-8000-000000000001') >= 2, 'homeroom: reads Grace''s grades in English II';
+  assert not exists (select 1 from public.grades where student_id = 'a0000000-0000-4000-8000-000000000003'), 'homeroom: not Daniel''s grades';
+  assert exists (select 1 from public.enrollments where class_id = 'c0000000-0000-4000-8000-000000000001' and student_id = 'a0000000-0000-4000-8000-000000000001'), 'homeroom: sees Grace''s other classes';
+  assert not exists (select 1 from public.enrollments where student_id = 'a0000000-0000-4000-8000-000000000003' and class_id = 'c0000000-0000-4000-8000-000000000001'), 'homeroom: not other students'' classes';
+  assert exists (select 1 from public.attendance where student_id = 'a0000000-0000-4000-8000-000000000001'), 'homeroom: reads Grace''s attendance';
+  assert tst.err($q$insert into public.grades (student_id, class_id, term, label, score) values ('a0000000-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-000000000001', 'Fall 2026', 'Homeroom edit', 50)$q$) = '42501', 'homeroom: cannot write grades in another teacher''s class';
+  assert not exists (select 1 from public.student_records), 'homeroom: health notes stay office only';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-4111-8111-111111111111')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select person_tag from public.message_contacts() where student_name = 'Grace Kim' and person_name = 'Mrs. Allen') = 'homeroom', 'parent: the homeroom teacher is marked';
+  assert (select person_tag from public.message_contacts() where student_name = 'Grace Kim' and person_role = 'teacher' and person_name <> 'Mrs. Allen') = 'teacher', 'parent: a class teacher is marked';
+  assert (select person_tag from public.message_contacts() where student_name = 'Grace Kim' and person_role = 'admin') is null, 'parent: the office is not a teacher';
+end $$;
+reset role;
+
 -- every public table has RLS on
 do $$ begin
   assert not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity), 'every public table has RLS enabled';

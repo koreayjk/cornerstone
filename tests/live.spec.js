@@ -296,8 +296,8 @@ test('a parent reads a teacher’s message, replies and starts a conversation wi
     student: { first_name: 'Demo', last_name: 'Student' }, parent: { full_name: 'The Lee Family' }, teacher: { full_name: 'Mrs. Demo Teacher', role: 'teacher' } }];
   const messages = [{ id: 'm-1', thread_id: 't-1', sender_id: TEACHER, body: 'Demo’s essay was excellent this week.', created_at: '2026-12-04T15:00:00Z', read_at: null }];
   const contacts = [
-    { student_id: STU, student_name: 'Demo Student', person_id: 'u-front', person_name: 'Demo Office', person_role: 'admin' },
-    { student_id: STU, student_name: 'Demo Student', person_id: TEACHER, person_name: 'Mrs. Demo Teacher', person_role: 'teacher' }];
+    { student_id: STU, student_name: 'Demo Student', person_id: 'u-front', person_name: 'Demo Office', person_role: 'admin', person_tag: 'teacher' },
+    { student_id: STU, student_name: 'Demo Student', person_id: TEACHER, person_name: 'Mrs. Demo Teacher', person_role: 'teacher', person_tag: 'homeroom' }];
   const writes = await mockSupabase(page, { role: 'parent', tables: { threads, messages }, contacts });
   const problems = await open(page, 'portal/', 'ko');
   await signIn(page, 'lee.family@example.com');
@@ -306,6 +306,7 @@ test('a parent reads a teacher’s message, replies and starts a conversation wi
   await expect(page.locator('#ptitle')).toHaveText('메시지');
   await expect(page.locator('.conv-h')).toContainText('Mrs. Demo Teacher');
   await expect(page.locator('.conv-h')).toContainText('Demo Student 관련');
+  await expect(page.locator('.conv-h')).toContainText('담임 · Demo Student 관련');
   await expect(page.locator('.conv-b')).toContainText('excellent this week');
   // opening the thread marks the teacher's message read
   await expect.poll(() => writes.some(w => w.table === 'messages' && w.m === 'PATCH')).toBe(true);
@@ -319,6 +320,7 @@ test('a parent reads a teacher’s message, replies and starts a conversation wi
   // only contacts without a conversation are offered; start one with the office
   await expect(page.locator('#lmTo option')).toHaveCount(1);
   await expect(page.locator('#lmTo')).toContainText('Demo Office');
+  await expect(page.locator('#lmTo')).toContainText('(행정실 · 교사)');   // office staff who also teach the child
   problems.push(...await layoutIssues(page, '#portal'));
   if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
   await page.locator('.live-start button').click();
@@ -838,5 +840,82 @@ test('a family uploads the I-20 documents and sees how many are in', async ({ pa
   const [popup] = await Promise.all([page.waitForEvent('popup'), box.locator('.i20-item', { hasText: '학생 여권' }).getByRole('button', { name: /보기/ }).click()]);
   await expect.poll(() => writes.some(w => w.table === 'sign-i20' && w.path === 'ad-i/passport-1.pdf')).toBe(true);
   await popup.close();
+  expect(problems).toEqual([]);
+});
+
+// homeroom: the teacher (here the signed-in user u-office) sees every class average and attendance of their homeroom
+test('a homeroom teacher sees each student’s grades and attendance and messages the parent', async ({ page }, info) => {
+  const term = (() => { const d = new Date(); return d.getMonth() >= 7 ? `Fall ${d.getFullYear()}` : `Spring ${d.getFullYear()}` })();
+  const sem = (() => { const d = new Date(); return d.getMonth() >= 7 ? `${d.getFullYear()}-08-01` : `${d.getFullYear()}-01-01` })();
+  const att = [...Array(8)].map((_, i) => ({ id: 'a' + i, student_id: 's-1', date: sem, status: i < 2 ? 'excused' : 'absent' }));
+  const tables = {
+    students: [KID, { ...KID, id: 's-2', first_name: 'Sample', last_name: 'Child' }],
+    classes: [{ id: 'c-hr', name: 'Grade 10 Homeroom', division: 'upper', period: null, homeroom: true, teacher_id: 'u-office', teacher: { full_name: 'Office Tester' } },
+      { id: 'c-2', name: 'Algebra II', division: 'upper', period: 3, homeroom: false, teacher_id: 'u-other', teacher: { full_name: 'Mr. Other Teacher' } }],
+    enrollments: [{ student_id: 's-1', class_id: 'c-hr' }, { student_id: 's-2', class_id: 'c-hr' }, { student_id: 's-1', class_id: 'c-2' }],
+    grades: [{ id: 'g1', student_id: 's-1', class_id: 'c-2', term, label: 'Quiz', score: 62, kind: 'major' }],
+    attendance: att
+  };
+  const contacts = [{ student_id: 's-1', student_name: 'Demo Student', person_id: 'p-1', person_name: 'The Lee Family', person_role: 'parent', person_tag: null }];
+  const writes = await mockSupabase(page, { role: 'teacher', tables, contacts });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page, 'teacher@example.com');
+  await expect(page.locator(info.project.name === 'desktop' ? '#pnav' : '#mtab')).toContainText(info.project.name === 'desktop' ? 'My homeroom' : 'Homeroom');
+  await page.evaluate(() => go('hr'));
+  await expect(page.locator('#ptitle')).toHaveText('My homeroom');
+  await expect(page.locator('#pbody h2')).toContainText('Grade 10 Homeroom');
+  const row = page.locator('.hr-t tbody tr', { hasText: 'Demo Student' });
+  await expect(row.locator('.hr-avg li.low')).toContainText('Algebra II');
+  await expect(row.locator('.hr-avg li.low')).toContainText('62% · F');
+  await expect(row).toContainText('1 below 70');
+  await expect(row).toContainText('of 10 allowed · 2 excused');
+  await expect(row.locator('.tag', { hasText: 'Watch' })).toBeVisible();
+  await expect(page.locator('.hr-t tbody tr', { hasText: 'Sample Child' })).toContainText('No parent account');
+  // the attendance in the homeroom class itself is the teacher's own
+  await page.evaluate(() => go('att'));
+  await expect(page.locator('#atCls')).toContainText('Grade 10 Homeroom');
+  await expect(page.locator('.cls-scope')).toHaveCount(0);
+  await page.evaluate(() => go('hr'));
+  await row.getByRole('button', { name: /Details/ }).click();
+  await expect(page.locator('.hr-detail .acadt')).toContainText('Mr. Other Teacher');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  // message the parent: a thread about this student opens
+  await row.getByRole('button', { name: 'Message The Lee Family' }).click();
+  await expect(page.locator('#ptitle')).toHaveText('Messages');
+  expect(writes.find(w => w.table === 'threads' && w.m === 'POST').body).toMatchObject({ student_id: 's-1', parent_id: 'p-1', teacher_id: 'u-office' });
+  expect(problems).toEqual([]);
+});
+
+test('office staff who teach see their own classes first and mark a homeroom class', async ({ page }, info) => {
+  const accounts = [{ id: 'u-office', role: 'admin', full_name: 'Office Tester', email: 'office@example.com', lang: 'en', invited_at: '2026-12-01T00:00:00Z', last_sign_in_at: '2026-12-05T00:00:00Z', students: [] }];
+  const tables = {
+    students: [KID],
+    classes: [{ id: 'c-1', name: 'Bible 10', division: 'upper', period: 1, homeroom: false, teacher_id: 'u-office', teacher: { full_name: 'Office Tester' } },
+      { id: 'c-2', name: 'Algebra II', division: 'upper', period: 3, homeroom: false, teacher_id: 'u-other', teacher: { full_name: 'Mr. Other Teacher' } }],
+    enrollments: [{ student_id: 's-1', class_id: 'c-1' }, { student_id: 's-1', class_id: 'c-2' }], grades: [], attendance: []
+  };
+  const writes = await mockSupabase(page, { accounts, tables });
+  const problems = await open(page, 'portal/', 'ko');
+  await signIn(page);
+  await page.evaluate(() => go('gb'));
+  await expect(page.locator('#gbCls option')).toHaveCount(1);
+  await expect(page.locator('#gbCls')).toContainText('Bible 10');
+  await page.getByRole('button', { name: '전체 수업' }).click();
+  await expect(page.locator('#gbCls option')).toHaveCount(2);
+  await expect(page.locator('.cls-scope')).toHaveAttribute('aria-pressed', 'true');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.getByRole('button', { name: '내 수업' }).click();
+  await expect(page.locator('#gbCls option')).toHaveCount(1);
+  // no homeroom yet: no homeroom view; mark Bible 10 as the homeroom class
+  await expect(page.locator(info.project.name === 'desktop' ? '#pnav' : '#mtab')).not.toContainText('우리 반');
+  await page.evaluate(() => go('classes'));
+  await page.locator('.acct', { hasText: 'Bible 10' }).getByRole('button').click();
+  await page.locator('#lcHomeroom').check();
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.locator('.acct', { hasText: 'Bible 10' }).locator('.tag')).toHaveText('담임 반');
+  expect(writes.find(w => w.table === 'classes' && w.m === 'PATCH').body).toMatchObject({ name: 'Bible 10', homeroom: true });
+  await expect(page.locator(info.project.name === 'desktop' ? '#pnav' : '#mtab')).toContainText('우리 반');
   expect(problems).toEqual([]);
 });

@@ -27,12 +27,18 @@ const liveStudent = id => LIVE.kids.find(s => s.id === id) || LIVE.students.find
 const liveClassStudents = cid => LIVE.enroll.filter(e => e.class_id === cid).map(e => liveStudent(e.student_id)).filter(Boolean)
   .sort((a, b) => (a.last_name + a.first_name).localeCompare(b.last_name + b.first_name));
 const liveTeacherName = c => (c.teacher && c.teacher.full_name) || ((LIVE.accts.find(a => a.id === c.teacher_id) || {}).full_name) || '';
-const liveMyClasses = () => LIVE.classes.filter(c => liveIsAdmin() || c.teacher_id === LIVE.user.id);
+// office staff who also teach see their own classes first and can switch to every class
+const liveOwnClasses = () => LIVE.classes.filter(c => c.teacher_id === LIVE.user.id);
+function liveMyClasses() {
+  const own = liveOwnClasses();
+  return liveIsAdmin() && (LIVE.clsAll || !own.length) ? LIVE.classes : own;
+}
+function liveClsScope() { LIVE.clsAll = !LIVE.clsAll; render() }
 
 async function liveLoadSchool() {
   const sb = LIVE.sb;
   const [cl, en, st, gr, at] = await Promise.all([
-    sb.from('classes').select('id,name,division,period,teacher_id,teacher:profiles!teacher_id(full_name)').order('name'),
+    sb.from('classes').select('id,name,division,period,homeroom,teacher_id,teacher:profiles!teacher_id(full_name)').order('name'),
     sb.from('enrollments').select('student_id,class_id'),
     sb.from('students').select('id,first_name,last_name,grade,student_code,dob,entered_on,is_international').order('grade').order('last_name'),
     sb.from('grades').select('id,student_id,class_id,term,label,score,kind,updated_at').order('updated_at').limit(10000),
@@ -47,7 +53,9 @@ async function liveLoadSchool() {
 const liveClassBox = () => `<div class="box"><div class="empty">${esc(t(liveIsAdmin() ? 'live.cls.noneAdmin' : 'live.cls.noneTeacher'))}</div></div>`;
 const liveClassLabel = c => [c.name, c.period ? t('live.cls.periodN', { n: c.period }) : ''].filter(Boolean).join(' · ');
 function liveClassPicker(id, sel, onchange) {
-  return `<label for="${id}">${esc(t('live.cls.class'))}</label><select id="${id}" onchange="${onchange}">${liveMyClasses().map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(liveClassLabel(c))}</option>`).join('')}</select>`;
+  const scope = liveIsAdmin() && liveOwnClasses().length
+    ? `<button type="button" class="sbtn cls-scope" aria-pressed="${LIVE.clsAll ? 'true' : 'false'}" onclick="liveClsScope()">${esc(t(LIVE.clsAll ? 'live.cls.showMine' : 'live.cls.showAll'))}</button>` : '';
+  return `<label for="${id}">${esc(t('live.cls.class'))}</label><div class="cls-pick"><select id="${id}" onchange="${onchange}">${liveMyClasses().map(c => `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(liveClassLabel(c))}</option>`).join('')}</select>${scope}</div>`;
 }
 
 // ---------- gradebook (staff) ----------
@@ -169,16 +177,16 @@ const LIVE_DIVS = ['lower', 'middle', 'upper'];
 function liveClassesView() {
   const list = LIVE.classes.map(c => {
     const n = LIVE.enroll.filter(e => e.class_id === c.id).length, tn = liveTeacherName(c);
-    return `<div class="acct"><div class="acct-m"><b>${esc(liveClassLabel(c))}</b><small>${esc(t('live.cls.div.' + c.division))} · ${esc(tn || t('live.cls.noTeacher'))} · ${esc(t('live.cls.nStudents', { n }))}</small></div>
+    return `<div class="acct"><div class="acct-m"><b>${esc(liveClassLabel(c))}</b>${c.homeroom ? ` <span class="tag gold">${esc(t('live.cls.homeroomTag'))}</span>` : ''}<small>${esc(t('live.cls.div.' + c.division))} · ${esc(tn || t('live.cls.noTeacher'))} · ${esc(t('live.cls.nStudents', { n }))}</small></div>
 <div class="acct-a"><button class="sbtn" onclick="liveClsEdit('${c.id}')" aria-label="${esc(t('live.cls.editA', { name: c.name }))}">${esc(t('live.cls.edit'))}</button></div></div>`;
   }).join('');
   return (LIVE.clsForm ? liveClsFormBox() : `<div class="live-add"><button class="sbtn pri" onclick="liveClsNew()">${esc(t('live.cls.add'))}</button></div>`)
     + `<div class="box"><h2>${esc(t('title.classes'))}</h2><div class="sub">${esc(t('live.cls.sub', { n: LIVE.classes.length }))}</div>${list || `<div class="empty">${esc(t('live.cls.empty'))}</div>`}</div>`;
 }
-function liveClsNew() { LIVE.clsForm = { id: null, name: '', division: 'upper', period: '', teacher_id: '', students: [] }; liveClsShow() }
+function liveClsNew() { LIVE.clsForm = { id: null, name: '', division: 'upper', period: '', homeroom: false, teacher_id: '', students: [] }; liveClsShow() }
 function liveClsEdit(id) {
   const c = LIVE.classes.find(x => x.id === id); if (!c) return;
-  LIVE.clsForm = { id, name: c.name, division: c.division, period: c.period || '', teacher_id: c.teacher_id || '', students: LIVE.enroll.filter(e => e.class_id === id).map(e => e.student_id) };
+  LIVE.clsForm = { id, name: c.name, division: c.division, period: c.period || '', homeroom: !!c.homeroom, teacher_id: c.teacher_id || '', students: LIVE.enroll.filter(e => e.class_id === id).map(e => e.student_id) };
   liveClsShow();
 }
 function liveClsShow() { render(); const f = document.getElementById('lcName'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus() } }
@@ -190,6 +198,7 @@ function liveClsFormBox() {
 <label for="lcName">${esc(t('live.cls.name'))}</label><input id="lcName" value="${esc(f.name)}" maxlength="80" autocomplete="off" required>
 <div class="row2"><div><label for="lcDiv">${esc(t('live.cls.division'))}</label><select id="lcDiv">${LIVE_DIVS.map(d => `<option value="${d}"${d === f.division ? ' selected' : ''}>${esc(t('live.cls.div.' + d))}</option>`).join('')}</select></div>
 <div><label for="lcPeriod">${esc(t('live.cls.period'))}</label><input id="lcPeriod" type="number" inputmode="numeric" min="1" max="12" value="${esc(f.period)}"></div></div>
+<label class="chk lc-hr"><input type="checkbox" id="lcHomeroom"${f.homeroom ? ' checked' : ''}><span>${esc(t('live.cls.homeroom'))}</span></label><p class="hint">${esc(t('live.cls.homeroomHint'))}</p>
 <label for="lcTeacher">${esc(t('live.cls.teacher'))}</label><select id="lcTeacher"><option value="">${esc(t('live.cls.noTeacher'))}</option>${staff.map(a => `<option value="${a.id}"${a.id === f.teacher_id ? ' selected' : ''}>${esc(a.full_name)} · ${esc(t('role.' + a.role))}</option>`).join('')}</select>
 <fieldset class="invkids" id="lcKids"><legend>${esc(t('live.cls.students'))}</legend>${pool.map(s => `<label class="chk"><input type="checkbox" value="${s.id}"${f.students.includes(s.id) ? ' checked' : ''}><span>${esc(liveStuName(s))} · ${esc(liveGrade(s.grade))}</span></label>`).join('') || `<p class="hint">${esc(t('live.acct.noStudents'))}</p>`}</fieldset>
 <p class="hint si-msg" id="lcMsg" role="status" aria-live="polite"></p>
@@ -198,7 +207,7 @@ function liveClsFormBox() {
 function liveClsSave(ev) {
   ev.preventDefault();
   const v = id => document.getElementById(id).value.trim(), f = LIVE.clsForm;
-  const row = { name: v('lcName'), division: v('lcDiv'), period: v('lcPeriod') ? Number(v('lcPeriod')) : null, teacher_id: v('lcTeacher') || null };
+  const row = { name: v('lcName'), division: v('lcDiv'), period: v('lcPeriod') ? Number(v('lcPeriod')) : null, homeroom: document.getElementById('lcHomeroom').checked, teacher_id: v('lcTeacher') || null };
   if (!row.name) { const m = document.getElementById('lcMsg'); m.textContent = t('live.cls.needName'); m.classList.add('bad'); return }
   const want = [...document.querySelectorAll('#lcKids input:checked')].map(i => i.value);
   const id = f.id || crypto.randomUUID(), had = f.id ? LIVE.enroll.filter(e => e.class_id === id).map(e => e.student_id) : [];
@@ -242,4 +251,53 @@ ${cls.map(c => { const r = rows(c), p = liveAvg(r, liveWeighted(c)); return `<tr
 <div><div class="box kpi" style="margin-bottom:18px"><span>${esc(t('kpi.present'))}</span><b>${n('present') + n('tardy')}</b><small>${esc(t('live.acad.daysYear'))}</small></div>
 <div class="box kpi"><span>${esc(t('kpi.absentTardy'))}</span><b>${n('absent') + n('excused')} · ${n('tardy')}</b><small>${esc(t('live.acad.excusedN', { n: n('excused') }))}</small>
 ${recent.length ? `<ul class="live-att">${recent.map(r => `<li>${esc(fmt.day(r.date))} · ${esc(t('att.s.' + r.status))}</li>`).join('')}</ul>` : ''}</div></div></div>`;
+}
+
+// ---------- attendance against the handbook limits (homeroom view and the office's alerts) ----------
+// grades 9-12: 10 absences a semester; K-8: 18 a year; 7 tardies a semester; watch at 70% or 5 tardies
+const liveSemStart = () => { const d = today(), m = +d.slice(5, 7); return m >= 8 ? d.slice(0, 4) + '-08-01' : d.slice(0, 4) + '-01-01' };
+function liveAttStat(s) {
+  const sem = liveSemStart(), hs = s.grade >= 9, from = hs ? sem : liveYearStart(), limit = hs ? 10 : 18;
+  const mine = (LIVE.att || []).filter(a => a.student_id === s.id);
+  const away = mine.filter(a => a.date >= from && (a.status === 'absent' || a.status === 'excused'));
+  const abs = away.length, exc = away.filter(a => a.status === 'excused').length;
+  const tardy = mine.filter(a => a.date >= sem && a.status === 'tardy').length;
+  const level = abs >= limit || tardy >= 7 ? 'limit' : abs / limit >= 0.7 || tardy >= 5 ? 'watch' : 'ok';
+  return { s, abs, exc, tardy, limit, hs, level };
+}
+const liveAttTag = r => `<span class="tag ${r.level === 'limit' ? 'urgent' : r.level === 'watch' ? 'gold' : 'green'}">${esc(t('attw.lv.' + r.level))}</span>`;
+const liveAttWhy = r => r.level === 'ok' ? '' : t(r.tardy >= 7 ? 'attw.why.tardy' : r.hs ? 'attw.why.hs' : 'attw.why.k8');
+
+// ---------- my homeroom (a teacher or office member with a homeroom class) ----------
+// Each homeroom student's averages in every class this term, attendance against the handbook
+// limits and their parents to message. Health and pick-up notes stay with the office.
+const liveHomerooms = () => LIVE.classes.filter(c => c.homeroom && c.teacher_id === LIVE.user.id);
+function liveHrView() {
+  const hrs = liveHomerooms();
+  if (!hrs.length) return `<div class="box"><div class="empty">${esc(t('hr.none'))}</div></div>`;
+  if (!hrs.some(c => c.id === LIVE.hrCls)) LIVE.hrCls = hrs[0].id;
+  const cls = hrs.find(c => c.id === LIVE.hrCls), term = LIVE.gb.term || (LIVE.gb.term = liveTerm());
+  const kids = liveClassStudents(cls.id);
+  const pick = `<div class="live-pick${hrs.length > 1 ? '' : ' live-pick-one'}">${hrs.length > 1 ? `<div><label for="hrCls">${esc(t('hr.class'))}</label><select id="hrCls" onchange="LIVE.hrCls=this.value;LIVE.hrOpen=null;render()">${hrs.map(c => `<option value="${c.id}"${c.id === cls.id ? ' selected' : ''}>${esc(liveClassLabel(c))}</option>`).join('')}</select></div>` : ''}
+<div><label for="hrTerm">${esc(t('live.gb.term'))}</label><select id="hrTerm" onchange="LIVE.gb.term=this.value;render()">${liveTerms().map(x => `<option value="${x}"${x === term ? ' selected' : ''}>${esc(liveTermName(x))}</option>`).join('')}</select></div></div>`;
+  const rows = kids.map(s => {
+    const classes = LIVE.enroll.filter(e => e.student_id === s.id).map(e => LIVE.classes.find(c => c.id === e.class_id)).filter(Boolean)
+      .map(c => ({ c, p: liveAvg(LIVE.grades.filter(r => r.student_id === s.id && r.class_id === c.id && r.term === term), liveWeighted(c)) }))
+      .filter(x => x.p !== null);
+    const low = classes.filter(x => x.p < 70).length, a = liveAttStat(s);
+    const parents = LIVE.contacts.filter(c => c.student_id === s.id);
+    const open = LIVE.hrOpen === s.id;
+    return `<tr class="lv-${low ? 'limit' : a.level}"><td><b>${esc(liveStuName(s))}</b><small>${esc(liveGrade(s.grade))}</small></td>
+<td>${classes.length ? `<ul class="hr-avg">${classes.map(x => `<li${x.p < 70 ? ' class="low"' : ''}><span>${esc(x.c.name)}</span><b>${x.p}% · ${esc(letter(x.p, s.grade))}</b></li>`).join('')}</ul>` : `<small>${esc(t('live.acad.noGrades'))}</small>`}</td>
+<td><b>${a.abs}</b><small>${esc(t('hr.absOf', { limit: a.limit, exc: a.exc }))}</small><b>${a.tardy}</b><small>${esc(t('attw.tardyOf'))}</small></td>
+<td>${liveAttTag(a)}${low ? ` <span class="tag urgent">${esc(t('hr.lowN', { n: low }))}</span>` : ''}<small>${esc(liveAttWhy(a))}</small></td>
+<td class="act">${parents.map(p => `<button class="sbtn" onclick="liveMsgTo('${s.id}','${p.person_id}')">${esc(t('hr.msg', { name: p.person_name }))}</button>`).join('') || `<small>${esc(t('hr.noParent'))}</small>`}
+<button class="sbtn" aria-expanded="${open}" onclick="LIVE.hrOpen=LIVE.hrOpen==='${s.id}'?null:'${s.id}';render()">${esc(t(open ? 'hr.hide' : 'hr.details'))}<span class="sr"> · ${esc(liveStuName(s))}</span></button></td></tr>
+${open ? `<tr class="hr-detail"><td colspan="5">${liveKidBox(s, term)}</td></tr>` : ''}`;
+  }).join('');
+  const watch = kids.filter(s => liveAttStat(s).level !== 'ok').length;
+  return pick + `<div class="box"><div class="boxh"><div><h2>${esc(liveClassLabel(cls))}</h2><div class="sub">${esc(t('hr.sub', { n: kids.length, term: liveTermName(term) }))}</div></div>
+${watch ? `<span class="tag gold">${esc(t('hr.watchN', { n: watch }))}</span>` : ''}</div>
+${kids.length ? `<div class="tbl-wrap"><table class="fin-t att-t hr-t"><thead><tr><th>${esc(t('fin.th.student'))}</th><th>${esc(t('hr.th.grades'))}</th><th>${esc(t('hr.th.att'))}</th><th>${esc(t('attw.th.status'))}</th><th><span class="sr">${esc(t('fin.th.actions'))}</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${esc(t('live.cls.noStudents'))}</div>`}
+<p class="fin-note">${esc(t('hr.note'))}</p></div>`;
 }

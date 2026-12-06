@@ -39,6 +39,12 @@ test('application: validates, estimates tuition, files it online, then offers th
   await f.locator('#fm-application-stu1-program input[value="core"]').check();
   for (const [id, v] of [['street', '1 Example Lane'], ['city', 'Bryan'], ['zip', '77801'], ['cell', '555-0100'], ['email', 'parent@example.com'], ['initMed', 'AT'], ['initPol', 'AT'], ['signature', 'Alex Testfamily'], ['initLate', 'AT']])
     await page.fill('#fm-application-' + id, v);
+  // an F-1 student: the I-20 questions appear (and are required) only when ticked
+  await expect(page.locator('#fm-application-citizenship')).toBeHidden();
+  await page.check('#fm-application-intl');
+  await page.fill('#fm-application-citizenship', 'Korea');
+  await page.fill('#fm-application-residence', 'Korea');
+  await f.locator('#fm-application-transfer input[value="no"]').check();
   // bank section appears only with the draft authorization (hidden answers are not required either)
   await expect(page.locator('#fm-application-acctNames')).toBeHidden();
   await expect(page.locator('#fm-application-routing')).toBeDisabled();
@@ -70,6 +76,9 @@ test('application: validates, estimates tuition, files it online, then offers th
   expect(posted.token).toBe('test-token');
   expect(posted.answers.stu.map(x => `${x.first} ${x.grade} ${x.program}`)).toEqual(['Minjun 3 full', 'Seoyeon K core']);
   expect(posted.answers.email).toBe('parent@example.com');
+  expect([posted.answers.intl, posted.answers.citizenship, posted.answers.transfer]).toEqual([true, 'Korea', 'no']);
+  await expect(thanks.locator('.fm-i20 li')).toHaveCount(6);
+  await expect(thanks.locator('.fm-i20')).toContainText('학생 여권');
   expect(posted.answers.routing).toBeUndefined();
   expect(posted.answers.account).toBeUndefined();
   expect(await layoutIssues(page)).toEqual([]);

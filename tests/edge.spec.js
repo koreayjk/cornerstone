@@ -13,7 +13,10 @@ test.describe('supabase edge + email', () => {
     const { validateInvite } = await import(pathToFileURL(path.join(ROOT, 'supabase/functions/invite-user/validate.mjs')).href);
     const sid = 'a0000000-0000-4000-8000-000000000001';
     const ok = validateInvite({ email: ' Kim.Family@Example.com ', full_name: ' The Kim Family ', role: 'parent', lang: 'ko', student_ids: [sid, sid.toUpperCase()] });
-    expect(ok).toEqual({ ok: true, value: { email: 'kim.family@example.com', full_name: 'The Kim Family', role: 'parent', lang: 'ko', student_ids: [sid] } });
+    expect(ok).toEqual({ ok: true, value: { email: 'kim.family@example.com', full_name: 'The Kim Family', role: 'parent', lang: 'ko', student_ids: [sid], admission_ids: [] } });
+    // an I-20 applicant's parent is invited before enrollment, linked to the admission
+    const aid = 'e2000000-0000-4000-8000-000000000001';
+    expect(validateInvite({ email: 'p@example.com', full_name: 'P', role: 'parent', admission_ids: [aid] }).value.admission_ids).toEqual([aid]);
     expect(validateInvite({ email: 'teacher@example.com', full_name: 'T', role: 'teacher' }).value.lang).toBe('en');
     const bad = (body, msg) => { const r = validateInvite(body); expect(r.ok).toBe(false); expect(r.errors.join(' | ')).toContain(msg) };
     bad(null, 'JSON object');
@@ -24,6 +27,8 @@ test.describe('supabase edge + email', () => {
     bad({ email: 'a@b.co', full_name: 'X', role: 'parent' }, 'at least one student');
     bad({ email: 'a@b.co', full_name: 'X', role: 'parent', student_ids: ['1; drop table'] }, 'student UUIDs');
     bad({ email: 'a@b.co', full_name: 'X', role: 'admin', student_ids: [sid] }, 'only parents');
+    bad({ email: 'a@b.co', full_name: 'X', role: 'parent', admission_ids: ['x'] }, 'admission UUIDs');
+    bad({ email: 'a@b.co', full_name: 'X', role: 'teacher', admission_ids: [aid] }, 'only parents');
   });
 
   test('submit-application validates its input and drops bank numbers', async () => {

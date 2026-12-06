@@ -471,3 +471,32 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .live-check{display:inline-flex;vertical-align:middle;margin-right:4px}
 .live-check .mc{width:8px;height:12px;border-radius:2px}
 .acct-m .tag.urgent{display:inline-block;margin-top:6px;text-transform:none;letter-spacing:.02em;font-size:11px}
+/* I-20 documents: progress at a glance, then one row per document with its upload */
+.i20-prog{display:flex;align-items:center;gap:18px;margin:16px 0 6px;padding:16px 18px;background:#F7F5EF;border-radius:16px}
+.i20-num{display:flex;align-items:baseline;gap:4px;font-family:var(--serif);letter-spacing:-.03em}
+.i20-num b{font-size:38px;font-weight:600;line-height:1}.i20-num span{font-size:18px;color:#6e6e73}
+.i20-pt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.i20-pt b{font-size:14px}.i20-pt small{font-size:12.5px;color:#6e6e73}
+.i20-pt .bar2{width:100%;height:7px;margin-top:6px}
+.i20-done{margin:10px 0 0;font-size:13.5px;color:#2D6A42;background:#DFEEE3;border-radius:12px;padding:10px 14px}
+.i20-list{list-style:none;margin:14px 0 0;padding:0}
+.i20-item{display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-top:1px solid #EEE9DE}
+.i20-ix{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:700;background:#ECEBE7;color:#3a3a40}
+.st-uploaded .i20-ix{background:var(--gold);color:#111}.st-accepted .i20-ix{background:#2D6A42;color:#fff}.st-redo .i20-ix{background:#9B3B2A;color:#fff}
+.i20-m{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.i20-m b{font-size:14px;line-height:1.4}.i20-m small{font-size:12px;color:#6e6e73;overflow-wrap:anywhere}
+.i20-m .tag,.i20-t .tag{text-transform:none;letter-spacing:.02em;font-size:11px}
+.i20-m .reason{margin:0}
+.i20-a{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.i20-a label.sbtn{cursor:pointer}
+.i20-a label.sbtn{position:relative}.i20-a label.sbtn:focus-within{outline:2px solid var(--gold-ink);outline-offset:2px}
+.i20-office{font-family:var(--sans);text-align:left}
+.i20-office h2{text-align:left}
+.i20-office h3{font-size:15px;margin:22px 0 6px}
+#doc .i20-office p,#doc .i20-office .sub{font-family:var(--sans);line-height:1.5}
+.i20-t .tag{white-space:nowrap}
+.i20-t td.act{text-align:right}.i20-t td.act .sbtn{margin:2px 0 2px 6px}
+.i20-office p{font-size:13.5px}
+.i20-t td small{display:block;font-size:12px;color:#6e6e73;margin-top:3px}
+.i20-link{margin-top:12px}.i20-link .row2{align-items:end}
+@media (max-width:640px){.i20-item{flex-wrap:wrap}.i20-a{width:100%;justify-content:flex-start;padding-left:42px}.i20-prog{gap:14px}}

@@ -3,7 +3,8 @@
 // Secrets: SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by
 //          Supabase; set PORTAL_URL (e.g. https://<domain>/portal/) with `supabase secrets set`.
 // Call from the portal (signed in as office staff):
-//   await sb.functions.invoke('invite-user', { body: { email, full_name, role, lang, student_ids } })
+//   await sb.functions.invoke('invite-user', { body: { email, full_name, role, lang, student_ids, admission_ids } })
+//   admission_ids: I-20 applicants whose parent uploads documents before enrollment (admissions.parent_id)
 //
 // Flow: verify the caller is an admin -> inviteUserByEmail (Supabase sends the invitation
 // email, see supabase/templates/invite.html) -> set app_metadata.role (the
@@ -47,6 +48,11 @@ Deno.serve(async req => {
     const { data: found, error } = await admin.from('students').select('id').in('id', inv.student_ids);
     if (error) return json({ error: 'could not check students' }, 500);
     if ((found ?? []).length !== inv.student_ids.length) return json({ error: 'unknown student id' }, 400);
+    if (inv.admission_ids.length) {
+      const { data: adm, error: admError } = await admin.from('admissions').select('id').in('id', inv.admission_ids);
+      if (admError) return json({ error: 'could not check admissions' }, 500);
+      if ((adm ?? []).length !== inv.admission_ids.length) return json({ error: 'unknown admission id' }, 400);
+    }
   }
 
   // 4. invite (Supabase sends the email in the invitee's language — see templates/invite.html)
@@ -63,10 +69,14 @@ Deno.serve(async req => {
   // 5. role -> profile (trigger), then parent-student links
   const { error: roleError } = await admin.auth.admin.updateUserById(uid, { app_metadata: { role: inv.role } });
   if (roleError) return json({ error: 'invited, but setting the role failed', user_id: uid }, 500);
-  if (inv.role === 'parent') {
+  if (inv.role === 'parent' && inv.student_ids.length) {
     const { error: linkError } = await admin.from('guardians').insert(inv.student_ids.map(student_id => ({ parent_id: uid, student_id })));
     if (linkError) return json({ error: 'invited, but linking students failed', user_id: uid }, 500);
   }
+  if (inv.role === 'parent' && inv.admission_ids.length) {
+    const { error: admLinkError } = await admin.from('admissions').update({ parent_id: uid }).in('id', inv.admission_ids);
+    if (admLinkError) return json({ error: 'invited, but linking the admission failed', user_id: uid }, 500);
+  }
 
-  return json({ user_id: uid, email: inv.email, role: inv.role, students: inv.student_ids.length });
+  return json({ user_id: uid, email: inv.email, role: inv.role, students: inv.student_ids.length, admissions: inv.admission_ids.length });
 });

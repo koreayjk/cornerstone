@@ -183,6 +183,7 @@ inbox: '<path d="M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5"/>',
 check: '<path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 5-5"/>',
 roster: '<path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/>',
 money: '<path d="M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01"/>',
+up: '<path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/>',
 users: '<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-5-6.7"/>'
 };
 const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
@@ -257,7 +258,7 @@ const titles = {
   parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', doc: 'documents', cal: 'calendar' },
   teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', cal: 'calendar' },
   admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', cal: 'calendar' },
-  live: S.role === 'live' ? (liveIsStaff() ? { ann: 'postNotice', msg: 'messages', gb: 'gradebook', att: 'attendance', cal: 'calendar', ...(liveIsAdmin() ? { doc: 'requests', fin: 'tuition', settings: 'settings', roster: 'students', classes: 'classes', accts: 'accounts' } : {}) } : { ann: 'announcements', msg: 'messages', acad: 'academics', doc: 'documents', fin: 'tuition', cal: 'calendar' }) : {} }[S.role];
+  live: S.role === 'live' ? (liveIsStaff() ? { ann: 'postNotice', msg: 'messages', gb: 'gradebook', att: 'attendance', cal: 'calendar', ...(liveIsAdmin() ? { doc: 'requests', fin: 'tuition', settings: 'settings', roster: 'students', classes: 'classes', accts: 'accounts' } : {}) } : { ann: 'announcements', msg: 'messages', i20: 'i20', acad: 'academics', doc: 'documents', fin: 'tuition', cal: 'calendar' }) : {} }[S.role];
 if (!titles[S.view]) S.view = S.role === 'live' ? 'cal' : 'home';
 document.getElementById('ptitle').textContent = t('title.' + titles[S.view]);
 const V = { parent: P, teacher: T, admin: A, live: LV }[S.role];

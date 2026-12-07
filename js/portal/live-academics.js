@@ -38,7 +38,7 @@ function liveClsScope() { LIVE.clsAll = !LIVE.clsAll; render() }
 async function liveLoadSchool() {
   const sb = LIVE.sb;
   const [cl, en, st, gr, at] = await Promise.all([
-    sb.from('classes').select('id,name,division,period,homeroom,teacher_id,teacher:profiles!teacher_id(full_name)').order('name'),
+    sb.from('classes').select('id,name,division,period,capacity,homeroom,teacher_id,teacher:profiles!teacher_id(full_name)').order('name'),
     sb.from('enrollments').select('student_id,class_id'),
     sb.from('students').select('id,first_name,last_name,grade,student_code,dob,entered_on,is_international').order('grade').order('last_name'),
     sb.from('grades').select('id,student_id,class_id,term,label,score,kind,updated_at').order('updated_at').limit(10000),
@@ -177,14 +177,14 @@ const LIVE_DIVS = ['lower', 'middle', 'upper'];
 function liveClassesView() {
   const list = LIVE.classes.map(c => {
     const n = LIVE.enroll.filter(e => e.class_id === c.id).length, tn = liveTeacherName(c);
-    return `<div class="acct"><div class="acct-m"><b>${esc(liveClassLabel(c))}</b>${c.homeroom ? ` <span class="tag gold">${esc(t('live.cls.homeroomTag'))}</span>` : ''}<small>${esc(t('live.cls.div.' + c.division))} · ${esc(tn || t('live.cls.noTeacher'))} · ${esc(t('live.cls.nStudents', { n }))}</small><small>${esc(liveMeetings(c.id).length ? schWhen(liveMeetings(c.id)) : t('sch.noTime'))}</small></div>
-<div class="acct-a"><button class="sbtn" onclick="liveClsEdit('${c.id}')" aria-label="${esc(t('live.cls.editA', { name: c.name }))}">${esc(t('live.cls.edit'))}</button></div></div>`;
+    return `<div class="acct"><div class="acct-m"><b>${esc(liveClassLabel(c))}</b>${c.homeroom ? ` <span class="tag gold">${esc(t('live.cls.homeroomTag'))}</span>` : ''}${liveFull(c) ? ` <span class="tag urgent">${esc(t('cap.full'))}</span>` : ''}<small>${esc(t('live.cls.div.' + c.division))} · ${esc(tn || t('live.cls.noTeacher'))} · ${esc(liveSeatsTxt(c))}</small><small>${esc(liveMeetings(c.id).length ? schWhen(liveMeetings(c.id)) : t('sch.noTime'))}</small></div>
+<div class="acct-a"><button class="sbtn" onclick="liveRoster('${c.id}')" aria-label="${esc(t('roster.printA', { name: c.name }))}">${esc(t('roster.print'))}</button><button class="sbtn" onclick="liveClsEdit('${c.id}')" aria-label="${esc(t('live.cls.editA', { name: c.name }))}">${esc(t('live.cls.edit'))}</button></div></div>`;
   }).join('');
   return (LIVE.clsForm ? liveClsFormBox() : `<div class="live-add"><button class="sbtn pri" onclick="liveClsNew()">${esc(t('live.cls.add'))}</button></div>`)
     + `<div class="box"><h2>${esc(t('title.classes'))}</h2><div class="sub">${esc(t('live.cls.sub', { n: LIVE.classes.length }))}</div>${list || `<div class="empty">${esc(t('live.cls.empty'))}</div>`}</div>`;
 }
 const LIVE_TIME0 = () => ({ days: [], start: '', end: '', room: '' });
-function liveClsNew() { LIVE.clsForm = { id: null, name: '', division: 'upper', period: '', homeroom: false, teacher_id: '', students: [], times: [LIVE_TIME0()] }; liveClsShow() }
+function liveClsNew() { LIVE.clsForm = { id: null, name: '', division: 'upper', period: '', capacity: '', homeroom: false, teacher_id: '', students: [], times: [LIVE_TIME0()] }; liveClsShow() }
 // a class's meetings as form rows: the days that share a start, end and room go on one row
 function liveClsTimes(id) {
   const g = new Map();
@@ -193,7 +193,7 @@ function liveClsTimes(id) {
 }
 function liveClsEdit(id) {
   const c = LIVE.classes.find(x => x.id === id); if (!c) return;
-  LIVE.clsForm = { id, name: c.name, division: c.division, period: c.period || '', homeroom: !!c.homeroom, teacher_id: c.teacher_id || '', students: LIVE.enroll.filter(e => e.class_id === id).map(e => e.student_id), times: liveClsTimes(id) };
+  LIVE.clsForm = { id, name: c.name, division: c.division, period: c.period || '', capacity: c.capacity || '', homeroom: !!c.homeroom, teacher_id: c.teacher_id || '', students: LIVE.enroll.filter(e => e.class_id === id).map(e => e.student_id), times: liveClsTimes(id) };
   liveClsShow();
 }
 function liveClsShow() { render(); const f = document.getElementById('lcName'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus() } }
@@ -205,6 +205,7 @@ function liveClsFormBox() {
 <label for="lcName">${esc(t('live.cls.name'))}</label><input id="lcName" value="${esc(f.name)}" maxlength="80" autocomplete="off" required>
 <div class="row2"><div><label for="lcDiv">${esc(t('live.cls.division'))}</label><select id="lcDiv">${LIVE_DIVS.map(d => `<option value="${d}"${d === f.division ? ' selected' : ''}>${esc(t('live.cls.div.' + d))}</option>`).join('')}</select></div>
 <div><label for="lcPeriod">${esc(t('live.cls.period'))}</label><input id="lcPeriod" type="number" inputmode="numeric" min="1" max="12" value="${esc(f.period)}"></div></div>
+<div class="row2"><div><label for="lcCap">${esc(t('cap.field'))}</label><input id="lcCap" type="number" inputmode="numeric" min="1" max="500" value="${esc(f.capacity)}" placeholder="${esc(t('cap.none'))}"></div><div></div></div>
 <fieldset class="lc-times" id="lcTimes"><legend>${esc(t('sch.f.times'))}</legend><p class="hint">${esc(t('sch.f.timesHint'))}</p>
 ${f.times.map((r, i) => `<div class="lc-time" data-i="${i}"><div class="lc-days" role="group" aria-label="${esc(t('sch.f.days', { n: i + 1 }))}">${SCH_DAYS.map(d => `<label><input type="checkbox" value="${d}"${r.days.includes(d) ? ' checked' : ''}><span>${esc(schDay(d))}</span></label>`).join('')}</div>
 <label class="sr" for="lcS${i}">${esc(t('sch.f.start'))}</label><input id="lcS${i}" class="lc-s" type="time" step="300" value="${esc(r.start)}" aria-label="${esc(t('sch.f.start'))}">
@@ -221,7 +222,7 @@ ${f.times.map((r, i) => `<div class="lc-time" data-i="${i}"><div class="lc-days"
 // keep what was typed when the form is drawn again (adding or removing a time row)
 function liveClsGrab() {
   const f = LIVE.clsForm, v = id => document.getElementById(id).value;
-  Object.assign(f, { name: v('lcName'), division: v('lcDiv'), period: v('lcPeriod'), homeroom: document.getElementById('lcHomeroom').checked, teacher_id: v('lcTeacher'),
+  Object.assign(f, { name: v('lcName'), division: v('lcDiv'), period: v('lcPeriod'), capacity: v('lcCap'), homeroom: document.getElementById('lcHomeroom').checked, teacher_id: v('lcTeacher'),
     students: [...document.querySelectorAll('#lcKids input:checked')].map(i => i.value), times: liveClsReadTimes() });
 }
 const liveClsReadTimes = () => [...document.querySelectorAll('#lcTimes .lc-time')].map(r => ({
@@ -231,9 +232,11 @@ function liveClsTimeDel(i) { liveClsGrab(); const f = LIVE.clsForm; f.times.spli
 function liveClsSave(ev) {
   ev.preventDefault();
   const v = id => document.getElementById(id).value.trim(), f = LIVE.clsForm;
-  const row = { name: v('lcName'), division: v('lcDiv'), period: v('lcPeriod') ? Number(v('lcPeriod')) : null, homeroom: document.getElementById('lcHomeroom').checked, teacher_id: v('lcTeacher') || null };
+  const row = { name: v('lcName'), division: v('lcDiv'), period: v('lcPeriod') ? Number(v('lcPeriod')) : null, capacity: v('lcCap') ? Math.max(1, Math.min(500, Math.round(Number(v('lcCap'))))) || null : null, homeroom: document.getElementById('lcHomeroom').checked, teacher_id: v('lcTeacher') || null };
   const bad = k => { const m = document.getElementById('lcMsg'); m.textContent = t(k); m.classList.add('bad') };
   if (!row.name) return bad('live.cls.needName');
+  const nPicked = document.querySelectorAll('#lcKids input:checked').length;
+  if (row.capacity && nPicked > row.capacity && !confirm(t('cap.overQ', { name: row.name, n: nPicked, cap: row.capacity }))) return;
   // class times: rows left blank are ignored; a row needs days, a start and a later end
   const times = liveClsReadTimes().filter(r => r.days.length || r.start || r.end || r.room);
   if (times.some(r => !r.days.length || !r.start || !r.end)) return bad('sch.f.incomplete');

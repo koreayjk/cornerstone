@@ -911,7 +911,7 @@ test('office staff who teach see their own classes first and mark a homeroom cla
   // no homeroom yet: no homeroom view; mark Bible 10 as the homeroom class
   await expect(page.locator(info.project.name === 'desktop' ? '#pnav' : '#mtab')).not.toContainText('우리 반');
   await page.evaluate(() => go('classes'));
-  await page.locator('.acct', { hasText: 'Bible 10' }).getByRole('button').click();
+  await page.locator('.acct', { hasText: 'Bible 10' }).getByRole('button', { name: 'Bible 10 편집' }).click();
   await page.locator('#lcHomeroom').check();
   await page.getByRole('button', { name: '저장', exact: true }).click();
   await expect(page.locator('.acct', { hasText: 'Bible 10' }).locator('.tag')).toHaveText('담임 반');
@@ -1033,5 +1033,58 @@ test('a parent sees each child’s weekly schedule', async ({ page }, info) => {
   await expect(page.getByRole('button', { name: /추가|빼기/ })).toHaveCount(0);   // read only
   problems.push(...await layoutIssues(page, '#portal'));
   if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  expect(problems).toEqual([]);
+});
+
+test('the office sees seats against capacity and prints a class roster', async ({ page }, info) => {
+  const accounts = [{ id: 'u-teacher', role: 'teacher', full_name: 'Mrs. Demo Teacher', email: 'teacher@example.com', lang: 'en', invited_at: '2026-12-01T00:00:00Z', last_sign_in_at: null, students: [] },
+    { id: 'u-par', role: 'parent', full_name: 'Pat Student', email: 'pat@example.com', lang: 'en', invited_at: '2026-12-01T00:00:00Z', last_sign_in_at: null, students: ['s-1'] }];
+  const tables = SCH_TABLES();
+  tables.classes[1].capacity = 1;                                    // Algebra II takes one student
+  tables.enrollments.push({ student_id: 's-1', class_id: 'c-alg' }, { student_id: 's-1', class_id: 'c-eng' });
+  tables.students[0] = { ...KID, student_code: 'DEMO-7', dob: '2011-04-02' };
+  tables.student_records = [{ student_id: 's-1', phone: '(979) 555-0100', pickup: '', health: 'Peanut allergy', checklist: [], withdrawn: false, withdrawn_on: null }];
+  const writes = await mockSupabase(page, { accounts, tables });
+  const asked = []; page.on('dialog', d => { asked.push(d.message()); d.accept() });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('classes'));
+  const alg = page.locator('.acct', { hasText: 'Algebra II' });
+  await expect(alg).toContainText('Enrolled 1 / 1');
+  await expect(alg.locator('.tag.urgent')).toHaveText('Full');
+  // a full class asks before adding one more
+  await page.evaluate(() => go('sched'));
+  await page.getByRole('button', { name: 'Student schedules' }).click();
+  await page.selectOption('#schStu', 's-2');
+  const row = page.locator('.sch-c', { hasText: 'Algebra II' });
+  await expect(row.locator('.sch-seat')).toHaveText('Enrolled 1 / 1 · Full');
+  await row.getByRole('button', { name: 'Add Algebra II' }).click();
+  await expect(page.locator('#toast')).toContainText('Algebra II added for Sample Child');
+  expect(asked.at(-1)).toContain('Algebra II is full (1 / 1)');
+  // the roster: basic record and a column per class day, without the days off on the calendar
+  await page.evaluate(() => go('classes'));
+  await page.getByRole('button', { name: 'Print the roster for English II' }).click();
+  await page.selectOption('#rosterMonth', '2026-11');
+  const doc = page.locator('#doc');
+  await expect(doc.locator('h2')).toHaveText('CLASS ROSTER & ATTENDANCE · NOVEMBER 2026');
+  await expect(doc.locator('.roster-meta')).toContainText('Mrs. Demo Teacher');
+  await expect(doc.locator('.roster-meta')).toContainText('Mon, Tue, Wed, Thu, Fri 8:30 AM–9:20 AM');
+  await expect(doc.locator('th.rd')).toHaveCount(16);                 // 21 weekdays − Thanksgiving week
+  const r1 = doc.locator('tbody tr').first();
+  await expect(r1).toContainText('Student, Demo');
+  await expect(r1).toContainText('DEMO-7');
+  await expect(r1).toContainText('04/02/2011');
+  await expect(r1).toContainText('Pat Student · (979) 555-0100');
+  await expect(doc).not.toContainText('Peanut');                      // health notes stay off the sheet
+  await expect(doc.locator('.doc-foot').first()).toContainText('No school (school calendar): Nov 23, Nov 24');
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#docModal'));
+  await page.getByRole('button', { name: 'Close' }).click();
+  // capacity in the class form
+  await page.getByRole('button', { name: 'Edit English II' }).click();
+  await page.fill('#lcCap', '20');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.acct', { hasText: 'English II' })).toContainText('Enrolled 1 / 20');
+  expect(writes.filter(w => w.table === 'classes' && w.m === 'PATCH').at(-1).body).toMatchObject({ capacity: 20 });
+  problems.push(...await layoutIssues(page, '#portal'));
   expect(problems).toEqual([]);
 });

@@ -918,5 +918,16 @@
   "sch.f.order": "A class time must end after it starts.",
   "sch.f.self": "Two of this class's times overlap on the same day.",
   "sch.f.teacherBusy": "The teacher already has {names} at that time. Save anyway?",
-  "sch.pickDay": "Day"
+  "sch.pickDay": "Day",
+  "cap.field": "Capacity",
+  "cap.none": "No limit",
+  "cap.overQ": "{name} has a capacity of {cap}, and {n} students are ticked. Save anyway?",
+  "cap.seats": "Enrolled {n} / {cap}",
+  "cap.after": "→ {n} once applied",
+  "cap.full": "Full",
+  "cap.fullQ": "{name} is full ({n} / {cap}). Add this student anyway?",
+  "cap.overList": "Over capacity once applied: {list}",
+  "roster.print": "Roster",
+  "roster.printA": "Print the roster for {name}",
+  "roster.month": "Month"
 }

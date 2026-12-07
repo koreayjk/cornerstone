@@ -918,5 +918,16 @@
   "sch.f.order": "El horario debe terminar después de empezar.",
   "sch.f.self": "Dos horarios de esta clase se superponen el mismo día.",
   "sch.f.teacherBusy": "El maestro ya tiene {names} a esa hora. ¿Guardar de todos modos?",
-  "sch.pickDay": "Día"
+  "sch.pickDay": "Día",
+  "cap.field": "Cupo",
+  "cap.none": "Sin límite",
+  "cap.overQ": "{name} tiene un cupo de {cap} y hay {n} alumnos marcados. ¿Guardar de todos modos?",
+  "cap.seats": "Inscritos {n} / {cap}",
+  "cap.after": "→ {n} al aplicar",
+  "cap.full": "Lleno",
+  "cap.fullQ": "{name} está llena ({n} / {cap}). ¿Agregar a este alumno de todos modos?",
+  "cap.overList": "Superarían el cupo al aplicar: {list}",
+  "roster.print": "Lista",
+  "roster.printA": "Imprimir la lista de {name}",
+  "roster.month": "Mes"
 }

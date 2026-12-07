@@ -21,6 +21,10 @@ const liveSchClass = (c, kind = '') => ({ id: c.id, name: c.name, sub: liveTeach
 const liveStuClassIds = sid => LIVE.enroll.filter(e => e.student_id === sid).map(e => e.class_id);
 const liveGradeSaved = g => LIVE.gradeCls.filter(x => x.grade === g).map(x => x.class_id);
 const liveDivOf = g => g <= 5 ? 'lower' : g <= 8 ? 'middle' : 'upper';
+// enrollment against a class's capacity
+const liveSeats = cid => LIVE.enroll.filter(e => e.class_id === cid).length;
+const liveFull = c => !!c.capacity && liveSeats(c.id) >= c.capacity;
+const liveSeatsTxt = c => c.capacity ? t('cap.seats', { n: liveSeats(c.id), cap: c.capacity }) : t('live.cls.nStudents', { n: liveSeats(c.id) });
 const liveActive = () => (LIVE.students.length ? LIVE.students : LIVE.kids).filter(s => !((LIVE.records || {})[s.id] || {}).withdrawn);
 
 // ---------- parent: each child's week ----------
@@ -98,11 +102,15 @@ function liveSchCatalog() {
   const classes = LIVE.classes.filter(c => (x.all || c.division === div || cur.includes(c.id)) && (!q || (c.name + ' ' + liveTeacherName(c)).toLowerCase().includes(q)))
     .sort((a, b) => cur.includes(b.id) - cur.includes(a.id) || a.name.localeCompare(b.name));
   const row = c => {
-    const on = cur.includes(c.id), sc = liveSchClass(c), cl = schClashes(sc, list);
+    const on = cur.includes(c.id), sc = liveSchClass(c), cl = schClashes(sc, list), n = liveSeats(c.id);
+    // a grade's schedule: how many it would hold once this grade's students are added
+    const after = x.mode === 'grade' ? n + liveActive().filter(s => s.grade === x.grade && !liveStuClassIds(s.id).includes(c.id)).length : null;
+    const full = c.capacity && (after !== null ? after > c.capacity : !on && n >= c.capacity);
+    const seats = `<span class="sch-seat${full ? ' full' : ''}">${esc(c.capacity ? t('cap.seats', { n, cap: c.capacity }) : t('live.cls.nStudents', { n }))}${after !== null && after !== n ? ' ' + esc(t('cap.after', { n: after })) : ''}${full ? ' · ' + esc(t('cap.full')) : ''}</span>`;
     const st = !sc.meetings.length ? 'notime' : cl.length ? 'clash' : on ? 'on' : 'fits';
     const why = st === 'clash' ? t(on ? 'sch.st.overlaps' : 'sch.st.clash', { name: cl[0].c.name, when: `${schDay(cl[0].m.weekday)} ${schTime(cl[0].m.start)}` }) : t('sch.st.' + st);
     return `<li class="sch-c st-${st}${on ? ' on' : ''}" onmouseenter="liveSchHover('${c.id}')" onmouseleave="liveSchHover(null)" onfocusin="liveSchHover('${c.id}')" onfocusout="liveSchHover(null)">
-<div><b>${esc(c.name)}</b><small>${esc([liveTeacherName(c), sc.meetings.length ? schWhen(sc.meetings) : '', schRooms(sc.meetings)].filter(Boolean).join(' · '))}</small><span class="sch-st"><i aria-hidden="true"></i>${esc(why)}</span></div>
+<div><b>${esc(c.name)}</b><small>${esc([liveTeacherName(c), sc.meetings.length ? schWhen(sc.meetings) : '', schRooms(sc.meetings)].filter(Boolean).join(' · '))}</small><span class="sch-st"><i aria-hidden="true"></i>${esc(why)}</span>${seats}</div>
 <button class="sbtn${on ? '' : ' pri'}" onclick="liveSchToggle('${c.id}')" aria-label="${esc(t(on ? 'sch.removeA' : 'sch.addA', { name: c.name }))}">${esc(t(on ? 'sch.remove' : 'sch.add'))}</button></li>`;
   };
   return `<div class="box sch-cat"><h2>${esc(t('sch.catTitle'))}</h2><div class="sub">${esc(t('sch.catSub'))}</div>
@@ -124,6 +132,7 @@ function liveSchToggle(id) {
   if (!on) {
     const cl = schClashes(liveSchClass(c), cur.map(liveSchCls).filter(Boolean).map(k => liveSchClass(k)));
     if (cl.length && !confirm(t('sch.confirmClash', { name: c.name, other: cl.map(k => k.c.name).join(', ') }))) return;
+    if (x.mode === 'student' && liveFull(c) && !confirm(t('cap.fullQ', { name: c.name, n: liveSeats(c.id), cap: c.capacity }))) return;
   }
   x.hover = null;
   if (x.mode === 'grade') { x.draft = on ? cur.filter(k => k !== id) : [...cur, id]; return render() }
@@ -173,9 +182,66 @@ function liveSchApply() {
   const kids = liveActive().filter(s => s.grade === x.grade);
   const plan = { add: [], drop: [], skipped: [] };
   kids.forEach(s => { const p = liveSchPlan(s, add, drop); plan.add.push(...p.add); plan.drop.push(...p.drop); plan.skipped.push(...p.skipped) });
-  if (!confirm(t('sch.applyQ', { grade: liveGrade(x.grade), n: kids.length, add: add.length, drop: drop.length }))) return;
+  // classes that would go over their capacity
+  const over = add.map(liveSchCls).filter(c => c && c.capacity).map(c => ({ c, n: liveSeats(c.id) + plan.add.filter(a => a.class_id === c.id).length })).filter(o => o.n > o.c.capacity);
+  const warn = over.length ? '\n\n' + t('cap.overList', { list: over.map(o => `${o.c.name} ${o.n}/${o.c.capacity}`).join(', ') }) : '';
+  if (!confirm(t('sch.applyQ', { grade: liveGrade(x.grade), n: kids.length, add: add.length, drop: drop.length }) + warn)) return;
   const g = x.grade, steps = [];
   if (add.length) steps.push(sb => sb.from('grade_classes').insert(add.map(class_id => ({ grade: g, class_id }))));
   if (drop.length) steps.push(sb => sb.from('grade_classes').delete().eq('grade', g).in('class_id', drop));
   liveSchWrite(plan, steps, () => toast(t('sch.applied', { grade: liveGrade(g), n: kids.length }) + (plan.skipped.length ? ' ' + t('sch.skipped', { list: plan.skipped.join('; ') }) : '')));
 }
+
+// ---------- class roster with an attendance sheet for a month (office; printed in English) ----------
+// One row per enrolled student with the basic record (grade, student ID, date of birth, guardians and
+// their phone), and a column for every day of the month the class meets, leaving out the days off on
+// the school calendar. Health notes are not printed.
+function liveRosterMonths() {
+  const d = today(), y = +d.slice(0, 4), m = +d.slice(5, 7), fy = m >= 8 ? y : y - 1;
+  return Array.from({ length: 12 }, (_, i) => { const mm = (7 + i) % 12 + 1, yy = mm >= 8 ? fy : fy + 1; return `${yy}-${String(mm).padStart(2, '0')}` });
+}
+// the class's dates in a month: its meeting weekdays (Mon–Fri when it has no times), minus days off
+function liveRosterDays(cid, month) {
+  const wd = [...new Set(liveMeetings(cid).map(m => m.weekday))], days = wd.length ? wd : SCH_DAYS;
+  const off = new Set();
+  (S.events || []).filter(e => e.kind === 'off').forEach(e => {
+    for (let d = new Date(e.date.slice(0, 10) + 'T12:00'), end = new Date((e.until || e.date).slice(0, 10) + 'T12:00'); d <= end; d.setDate(d.getDate() + 1)) off.add(localISO(d).slice(0, 10));
+  });
+  const out = [], skipped = [], d = new Date(month + '-01T12:00');
+  for (; localISO(d).slice(0, 7) === month; d.setDate(d.getDate() + 1)) {
+    const iso = localISO(d).slice(0, 10);
+    if (!days.includes(d.getDay())) continue;
+    (off.has(iso) ? skipped : out).push(iso);
+  }
+  return { out, skipped };
+}
+function liveRoster(cid, month) {
+  const c = liveSchCls(cid); if (!c) return;
+  month = month || today().slice(0, 7);
+  const en = (iso, o) => new Date(iso + 'T12:00').toLocaleDateString('en-US', o);
+  const kids = liveClassStudents(cid), meets = liveMeetings(cid), { out, skipped } = liveRosterDays(cid, month);
+  const gradeEn = g => g === -1 ? 'Pre-K' : g === 0 ? 'K' : String(g);
+  const guardians = s => {
+    const names = (LIVE.accts || []).filter(a => a.role === 'parent' && (a.students || []).includes(s.id)).map(a => a.full_name), phone = ((LIVE.records || {})[s.id] || {}).phone;
+    return [names.join(', '), phone].filter(Boolean).join(' · ');
+  };
+  const when = meets.length ? (() => { const g = new Map(); meets.forEach(m => { const k = m.start + '-' + m.end; if (!g.has(k)) g.set(k, { m, d: [] }); g.get(k).d.push(m.weekday) });
+    return [...g.values()].map(x => `${x.d.map(d => en(`2026-01-0${4 + d}`, { weekday: 'short' })).join(', ')} ${fmtEnTime(x.m.start)}–${fmtEnTime(x.m.end)}`).join(' · ') })() : '';
+  const rooms = schRooms(meets), term = liveTerm(month + '-15');
+  const cols = out.map(iso => `<th class="rd"><small>${esc(en(iso, { weekday: 'narrow' }))}</small>${+iso.slice(8)}</th>`).join('');
+  const blank = out.map(() => '<td class="rd"></td>').join('');
+  const rows = kids.map((s, i) => `<tr><td class="num">${i + 1}</td><td class="nm">${esc(s.last_name)}, ${esc(s.first_name)}</td><td>${esc(gradeEn(s.grade))}</td><td>${esc(s.student_code || '')}</td><td>${esc(s.dob ? en(s.dob, { year: 'numeric', month: '2-digit', day: '2-digit' }) : '')}</td><td class="gd">${esc(guardians(s))}</td>${blank}</tr>`).join('')
+    + [1, 2].map(i => `<tr class="extra"><td class="num">${kids.length + i}</td><td></td><td></td><td></td><td></td><td></td>${blank}</tr>`).join('');
+  const seats = c.capacity ? `${kids.length} of ${c.capacity}` : String(kids.length);
+  document.getElementById('doc').innerHTML = `<div class="doc-actions"><label class="sr" for="rosterMonth">${esc(t('roster.month'))}</label><select id="rosterMonth" onchange="liveRoster('${cid}', this.value)">${liveRosterMonths().map(m => `<option value="${m}"${m === month ? ' selected' : ''}>${esc(new Intl.DateTimeFormat(I18N.LANGS[I18N.lang].locale, { year: 'numeric', month: 'long' }).format(new Date(m + '-15T12:00')))}</option>`).join('')}</select>
+<button onclick="closeModal()">${esc(t('docm.close'))}</button><button class="pri" onclick="window.print()">${esc(t('docm.print'))}</button></div>
+<style>@page{size:letter landscape;margin:10mm}</style><div lang="en" class="roster"><div class="lh"><svg viewBox="0 0 44 52"><use href="#crest"/></svg><div><b>Brazos Valley Cornerstone Christian Academy</b><small>3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200</small></div></div>
+<h2>CLASS ROSTER &amp; ATTENDANCE · ${esc(en(month + '-15', { month: 'long', year: 'numeric' }).toUpperCase())}</h2>
+<dl class="roster-meta"><div><dt>Class</dt><dd>${esc(c.name)}</dd></div><div><dt>Teacher</dt><dd>${esc(liveTeacherName(c) || '—')}</dd></div><div><dt>Meets</dt><dd>${esc(when || 'No set time')}</dd></div><div><dt>Room</dt><dd>${esc(rooms || '—')}</dd></div><div><dt>Term</dt><dd>${esc(term)}</dd></div><div><dt>Students</dt><dd>${esc(seats)}</dd></div></dl>
+<div class="tbl-wrap" tabindex="0" role="region" aria-label="Roster"><table class="roster-t"><thead><tr><th class="num">#</th><th>Student</th><th>Gr.</th><th>Student ID</th><th>Date of birth</th><th>Guardian · phone</th>${cols}</tr></thead><tbody>${rows}</tbody></table></div>
+<p class="doc-foot">Key: P present · A absent · T tardy · E excused.${skipped.length ? ` No school (school calendar): ${esc(skipped.map(d => en(d, { month: 'short', day: 'numeric' })).join(', '))}.` : ''}${out.length ? '' : ' The class has no meeting days this month.'}</p>
+<div class="roster-sign"><span>Teacher signature</span><span>Date</span></div>
+<p class="doc-foot">Confidential student information — for school use only. Printed ${esc(en(today(), { year: 'numeric', month: 'long', day: 'numeric' }))}.</p></div>`;
+  openModal();
+}
+const fmtEnTime = hm => new Date('2026-01-05T' + hm + ':00').toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });

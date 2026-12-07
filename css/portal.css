@@ -616,3 +616,33 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
   .sch-c{flex-direction:column;align-items:flex-start}
   .sch-t tr>*:nth-child(3){display:none}
 }
+
+/* ---------- class capacity and the printed class roster ---------- */
+.sch-seat{display:block;margin-top:4px;font-size:11.5px;color:var(--muted);font-weight:600}
+.sch-seat.full{color:#9B3B2A}
+.doc-actions select{width:auto;margin:0;padding:9px 12px;font-size:12px;border-radius:6px}
+.roster h2{font-size:17px;letter-spacing:.08em;margin:18px 0 10px}
+.roster-meta{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 14px;font-size:12px}
+.roster-meta div{display:flex;gap:6px}
+.roster-meta dt{color:#6E6E73;text-transform:uppercase;letter-spacing:.08em;font-size:10px;padding-top:2px}
+.roster-meta dd{margin:0;font-weight:600}
+.roster-t{border-collapse:collapse;width:100%;font-size:11px}
+.roster-t th,.roster-t td{border:1px solid #CFCFD4;padding:5px 6px;text-align:left;vertical-align:middle}
+.roster-t th{background:#F5F5F7;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.roster-t .rd{width:22px;min-width:22px;padding:3px 0;text-align:center}
+.roster-t th.rd{text-transform:none;letter-spacing:0;font-size:10px;line-height:1.15}
+.roster-t th.rd small{display:block;color:#6E6E73;font-weight:500}
+.roster-t td.num,.roster-t th.num{width:22px;text-align:right}
+.roster-t td.nm{font-weight:600;white-space:nowrap}
+.roster-t td.gd{min-width:150px}
+.roster-t tr{height:26px}
+.roster-t td{font-family:var(--sans)}
+.roster-sign{display:flex;gap:40px;margin:30px 0 10px;font-size:11px;color:#6E6E73}
+.roster-sign span{flex:1;border-top:1px solid #1D1D1F;padding-top:6px}
+.roster-sign span:last-child{flex:0 0 160px}
+.doc:has(.roster){width:min(1180px,100%);padding:48px 44px}
+.roster .lh{margin-bottom:22px}
+.roster .tbl-wrap{overflow-x:auto;max-width:100%}
+.roster-t td:nth-child(4),.roster-t td:nth-child(5){white-space:nowrap}
+.doc .roster-t tr:last-child td{border:1px solid #CFCFD4}
+@media print{.doc:has(.roster){padding:0}.roster .tbl-wrap{overflow:visible}.roster-t .rd{width:19px;min-width:19px}.roster-t td.gd{min-width:120px}}

@@ -100,7 +100,7 @@ async function liveEnter(user) {
     return liveMsg(t('live.noProfile'), true);
   }
   LIVE.user = user; LIVE.profile = profile;
-  await Promise.all([liveReload(), liveLoadAnns(), liveLoadMsgs(), liveLoadSchool(), profile.role !== 'teacher' ? liveLoadDocs() : null, profile.role === 'admin' ? liveLoadOffice() : null]);
+  await Promise.all([liveReload(), liveLoadAnns(), liveLoadMsgs(), liveLoadSchool(), liveLoadMeetings(), profile.role !== 'teacher' ? liveLoadDocs() : null, profile.role === 'admin' ? liveLoadOffice() : null]);
   if (profile.role !== 'teacher') await liveLoadTuition();
   if (profile.role === 'admin') await liveLoadAdmissions();   // needs the roster and parent links above
   if (profile.role !== 'teacher') await liveLoadI20();
@@ -151,12 +151,12 @@ function liveNav() {
     // a family applying for an I-20 has no enrolled child yet: only notices, messages, documents to upload and the calendar
     const i20 = LIVE.i20.length ? [['i20', 'i20', 'up', i20Missing()]] : [];
     if (!(LIVE.kids || []).length && i20.length) return [['ann', 'announcements', 'ann', unread], msgs, ...i20, ['cal', 'calendar', 'cal']];
-    return [['ann', 'announcements', 'ann', unread], msgs, ...i20, ['acad', 'academics', 'acad'], ['doc', 'documents', 'doc'], ['fin', 'tuition', 'money', liveFinLate()], ['cal', 'calendar', 'cal']];
+    return [['ann', 'announcements', 'ann', unread], msgs, ...i20, ['acad', 'academics', 'acad'], ['sched', 'schedule', 'clock'], ['doc', 'documents', 'doc'], ['fin', 'tuition', 'money', liveFinLate()], ['cal', 'calendar', 'cal']];
   }
   const nav = [['ann', 'postNotice', 'ann'], msgs, ['gb', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['cal', 'calendar', 'cal']];
   if (liveHomerooms().length) nav.splice(2, 0, ['hr', 'homeroom', 'roster']);
   if (liveIsAdmin()) nav.splice(2, 0, ['doc', 'requests', 'inbox', liveDocPending()], ['fin', 'tuition', 'money', liveFinLate()]);
-  if (liveIsAdmin()) nav.push(['roster', 'students', 'roster', liveAdmOpen()], ['classes', 'classes', 'acad'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
+  if (liveIsAdmin()) nav.push(['roster', 'students', 'roster', liveAdmOpen()], ['classes', 'classes', 'acad'], ['sched', 'schedules', 'clock'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
   return nav;
 }
 function liveMe() {
@@ -187,6 +187,7 @@ const LV = {
   att: () => liveAttView(),
   hr: () => liveHrView(),
   classes: () => liveClassesView(),
+  sched: () => liveIsAdmin() ? liveSchOfficeView() : liveSchParentView(),
   roster: () => liveStudentsView(),
   accts: () => liveAcctsView(),
   fin: () => liveIsAdmin() ? liveFinOfficeView() : liveFinParentView(),

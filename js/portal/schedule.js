@@ -67,12 +67,24 @@ ${rows.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.sub || '—')}</t
 <p class="fin-note">${esc(t('sch.parentNote'))}</p></div>`;
 }
 
+// a teacher's own week: their classes, with rooms and how many students each has
+function schTeacherBox(name, list) {
+  const rows = list.slice().sort((a, b) => (a.meetings.length ? Math.min(...a.meetings.map(m => schMin(m.start))) : 1e4) - (b.meetings.length ? Math.min(...b.meetings.map(m => schMin(m.start))) : 1e4) || a.name.localeCompare(b.name));
+  const mins = rows.reduce((a, c) => a + c.meetings.reduce((x, m) => x + schMin(m.end) - schMin(m.start), 0), 0);
+  const hours = Math.round(mins / 6) / 10;
+  return `<div class="box sch-kid sch-teacher"><h2>${esc(t('sch.t.title'))}</h2><div class="sub">${esc(name)} · ${esc(t('sch.t.sub', { n: rows.length, h: hours.toLocaleString(I18N.LANGS[I18N.lang].locale) }))}</div>
+${rows.length ? schGrid(schMark(rows), t('sch.weekOf', { name })) + `<div class="tbl-wrap"><table class="sch-t"><tr><th>${esc(t('th.course'))}</th><th>${esc(t('sch.th.when'))}</th><th>${esc(t('sch.th.room'))}</th><th class="num">${esc(t('sch.th.students'))}</th></tr>
+${rows.map(c => `<tr><td><b>${esc(c.name)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</td><td>${esc(c.meetings.length ? schWhen(c.meetings) : t('sch.noTime'))}</td><td>${esc(schRooms(c.meetings) || '—')}</td><td class="num">${c.n ?? '—'}</td></tr>`).join('')}</table></div>`
+    : `<div class="empty">${esc(t('sch.t.empty'))}</div>`}
+<p class="fin-note">${esc(t('sch.t.note'))}</p></div>`;
+}
+
 // ---------- demo data: the two demo children's weeks ----------
 const schM = (days, start, end, room) => days.map(weekday => ({ weekday, start, end, room }));
 const SCH_DEMO = {
   grace: [
-    ['English II (Honors)', 'Mrs. Taylor', schM([1, 2, 3, 4, 5], '08:30', '09:20', '201')],
-    ['Algebra II', 'Mr. Collins', schM([1, 2, 3, 4, 5], '09:25', '10:15', '105')],
+    ['Algebra II', 'Mr. Collins', schM([1, 2, 3, 4, 5], '08:30', '09:20', '105')],
+    ['English II (Honors)', 'Mrs. Taylor', schM([1, 2, 3, 4, 5], '09:25', '10:15', '201')],
     ['Biology', 'Dr. Reyes', [...schM([1, 3, 5], '10:20', '11:10', 'Lab'), ...schM([2, 4], '10:20', '11:50', 'Lab')]],
     ['World History', 'Mr. Bennett', schM([1, 2, 3, 4, 5], '12:30', '13:20', '204')],
     ['Bible: Life of Christ', 'Pastor Hale', schM([1, 2, 3, 4, 5], '13:25', '14:15', 'Chapel')],
@@ -87,6 +99,17 @@ const SCH_DEMO = {
     ['Spanish', 'Sra. Morales', schM([2, 4], '14:10', '14:50', '110')]
   ]
 };
+// Mrs. Taylor (the demo teacher): English II (Honors) is period 2, the class in her gradebook
+const SCH_TEACHER_DEMO = [
+  ['English I', 'Grade 9', schM([1, 2, 3, 4, 5], '08:30', '09:20', '201'), 14],
+  ['English II (Honors)', 'Grade 10', schM([1, 2, 3, 4, 5], '09:25', '10:15', '201'), 5],
+  ['English III', 'Grade 11', schM([1, 2, 3, 4, 5], '10:20', '11:10', '201'), 12],
+  ['Writing Lab', 'Grades 9–12', schM([2, 4], '12:30', '13:20', 'Library'), 8],
+  ['English IV', 'Grade 12', schM([1, 3, 5], '13:25', '14:15', '201'), 9]
+];
+function schTeacherDemoView() {
+  return schTeacherBox('Mrs. Sarah Taylor', SCH_TEACHER_DEMO.map(([name, sub, meetings, n], i) => ({ id: 't' + i, name, sub, meetings, n, kind: '' })));
+}
 function schDemoView() {
   const c = kid(), list = (SCH_DEMO[c.key] || []).map(([name, sub, meetings], i) => ({ id: c.key + i, name, sub, meetings, kind: '' }));
   return kidBar() + schKidBox(c.name, t('sch.sub', { grade: gradeTxt(c) }), list);

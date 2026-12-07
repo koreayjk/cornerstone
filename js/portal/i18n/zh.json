@@ -924,5 +924,16 @@
   "cap.overList": "应用后超出容量：{list}",
   "roster.print": "点名册",
   "roster.printA": "打印 {name} 的点名册",
-  "roster.month": "月份"
+  "roster.month": "月份",
+  "nav.mySchedule": "我的课表",
+  "tab.mySchedule": "课表",
+  "title.mySchedule": "我的课表",
+  "sch.tab.mine": "我的课表",
+  "sch.t.title": "我的一周",
+  "sch.t.sub": {
+    "other": "{n} 门课 · 每周 {h} 小时"
+  },
+  "sch.th.students": "学生人数",
+  "sch.t.empty": "目前还没有分配给您的课程。",
+  "sch.t.note": "上课时间和教室由学校办公室安排。如需调整,请给办公室发消息。"
 }

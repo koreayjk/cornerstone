@@ -35,10 +35,16 @@ function liveSchParentView() {
     liveStuClassIds(s.id).map(id => LIVE.classes.find(c => c.id === id)).filter(Boolean).map(c => liveSchClass(c)))).join('');
 }
 
+// ---------- a teacher's own week (teachers, and office staff who teach) ----------
+function liveSchTeacherView() {
+  return schTeacherBox(LIVE.profile.full_name, liveOwnClasses().map(c => ({ ...liveSchClass(c), sub: c.period ? t('live.cls.periodN', { n: c.period }) : '', n: liveSeats(c.id) })));
+}
+
 // ---------- office: grade and student schedules ----------
 function liveSchState() {
   const x = LIVE.sch, pool = liveActive();
   if (x.grade === null) x.grade = pool.length ? pool[0].grade : 9;
+  if (x.mode === 'mine' && !liveOwnClasses().length) x.mode = 'grade';
   if (x.mode === 'student' && !pool.some(s => s.id === x.sid)) x.sid = (pool.find(s => s.grade === x.grade) || pool[0] || {}).id || null;
   return x;
 }
@@ -68,7 +74,8 @@ function liveSchHover(id) {
 function liveSchOfficeView() {
   const x = liveSchState(), pool = liveActive();
   const tab = (k, l) => `<button class="${x.mode === k ? 'on' : ''}" aria-pressed="${x.mode === k}" onclick="liveSchMode('${k}')">${esc(t(l))}</button>`;
-  const head = `<div class="kids off-tabs" role="group" aria-label="${esc(t('sch.tabs'))}">${tab('grade', 'sch.tab.grade')}${tab('student', 'sch.tab.student')}</div>`;
+  const head = `<div class="kids off-tabs" role="group" aria-label="${esc(t('sch.tabs'))}">${tab('grade', 'sch.tab.grade')}${tab('student', 'sch.tab.student')}${liveOwnClasses().length ? tab('mine', 'sch.tab.mine') : ''}</div>`;
+  if (x.mode === 'mine') return head + liveSchTeacherView();
   if (!LIVE.classes.length) return head + `<div class="box"><div class="empty">${esc(t('sch.noClasses'))}</div></div>`;
   const pick = x.mode === 'grade'
     ? `<div class="live-pick live-pick-one"><div><label for="schGrade">${esc(t('sch.grade'))}</label><select id="schGrade" onchange="liveSchGrade(+this.value)">${LIVE_GRADES.map(g => `<option value="${g}"${g === x.grade ? ' selected' : ''}>${esc(liveGrade(g))}</option>`).join('')}</select></div></div>`
@@ -221,27 +228,27 @@ function liveRoster(cid, month) {
   const en = (iso, o) => new Date(iso + 'T12:00').toLocaleDateString('en-US', o);
   const kids = liveClassStudents(cid), meets = liveMeetings(cid), { out, skipped } = liveRosterDays(cid, month);
   const gradeEn = g => g === -1 ? 'Pre-K' : g === 0 ? 'K' : String(g);
-  const guardians = s => {
-    const names = (LIVE.accts || []).filter(a => a.role === 'parent' && (a.students || []).includes(s.id)).map(a => a.full_name), phone = ((LIVE.records || {})[s.id] || {}).phone;
-    return [names.join(', '), phone].filter(Boolean).join(' · ');
-  };
+  const guardians = s => ({ names: (LIVE.accts || []).filter(a => a.role === 'parent' && (a.students || []).includes(s.id)).map(a => a.full_name).join(', '), phone: ((LIVE.records || {})[s.id] || {}).phone || '' });
   const when = meets.length ? (() => { const g = new Map(); meets.forEach(m => { const k = m.start + '-' + m.end; if (!g.has(k)) g.set(k, { m, d: [] }); g.get(k).d.push(m.weekday) });
     return [...g.values()].map(x => `${x.d.map(d => en(`2026-01-0${4 + d}`, { weekday: 'short' })).join(', ')} ${fmtEnTime(x.m.start)}–${fmtEnTime(x.m.end)}`).join(' · ') })() : '';
   const rooms = schRooms(meets), term = liveTerm(month + '-15');
-  const cols = out.map(iso => `<th class="rd"><small>${esc(en(iso, { weekday: 'narrow' }))}</small>${+iso.slice(8)}</th>`).join('');
-  const blank = out.map(() => '<td class="rd"></td>').join('');
-  const rows = kids.map((s, i) => `<tr><td class="num">${i + 1}</td><td class="nm">${esc(s.last_name)}, ${esc(s.first_name)}</td><td>${esc(gradeEn(s.grade))}</td><td>${esc(s.student_code || '')}</td><td>${esc(s.dob ? en(s.dob, { year: 'numeric', month: '2-digit', day: '2-digit' }) : '')}</td><td class="gd">${esc(guardians(s))}</td>${blank}</tr>`).join('')
+  // a heavier rule where a new week starts
+  const cols = out.map((iso, i) => { const wk = i && new Date(iso + 'T12:00').getDay() <= new Date(out[i - 1] + 'T12:00').getDay();
+    return `<th class="rd${wk ? ' wk' : ''}" scope="col"><small>${esc(en(iso, { weekday: 'narrow' }))}</small>${+iso.slice(8)}</th>` }).join('');
+  const blank = out.map((iso, i) => `<td class="rd${i && new Date(iso + 'T12:00').getDay() <= new Date(out[i - 1] + 'T12:00').getDay() ? ' wk' : ''}"></td>`).join('') + '<td class="tot"></td><td class="tot"></td>';
+  const guard = s => { const g = guardians(s); return g.names || g.phone ? `${esc(g.names)}${g.phone ? `<small>${esc(g.phone)}</small>` : ''}` : '' };
+  const rows = kids.map((s, i) => `<tr><td class="num">${i + 1}</td><th scope="row" class="nm">${esc(s.last_name)}, ${esc(s.first_name)}</th><td class="c">${esc(gradeEn(s.grade))}</td><td>${esc(s.student_code || '')}</td><td>${esc(s.dob ? en(s.dob, { year: 'numeric', month: '2-digit', day: '2-digit' }) : '')}</td><td class="gd">${guard(s)}</td>${blank}</tr>`).join('')
     + [1, 2].map(i => `<tr class="extra"><td class="num">${kids.length + i}</td><td></td><td></td><td></td><td></td><td></td>${blank}</tr>`).join('');
   const seats = c.capacity ? `${kids.length} of ${c.capacity}` : String(kids.length);
+  const monthEn = en(month + '-15', { month: 'long', year: 'numeric' });
   document.getElementById('doc').innerHTML = `<div class="doc-actions"><label class="sr" for="rosterMonth">${esc(t('roster.month'))}</label><select id="rosterMonth" onchange="liveRoster('${cid}', this.value)">${liveRosterMonths().map(m => `<option value="${m}"${m === month ? ' selected' : ''}>${esc(new Intl.DateTimeFormat(I18N.LANGS[I18N.lang].locale, { year: 'numeric', month: 'long' }).format(new Date(m + '-15T12:00')))}</option>`).join('')}</select>
 <button onclick="closeModal()">${esc(t('docm.close'))}</button><button class="pri" onclick="window.print()">${esc(t('docm.print'))}</button></div>
-<style>@page{size:letter landscape;margin:10mm}</style><div lang="en" class="roster"><div class="lh"><svg viewBox="0 0 44 52"><use href="#crest"/></svg><div><b>Brazos Valley Cornerstone Christian Academy</b><small>3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200</small></div></div>
-<h2>CLASS ROSTER &amp; ATTENDANCE · ${esc(en(month + '-15', { month: 'long', year: 'numeric' }).toUpperCase())}</h2>
-<dl class="roster-meta"><div><dt>Class</dt><dd>${esc(c.name)}</dd></div><div><dt>Teacher</dt><dd>${esc(liveTeacherName(c) || '—')}</dd></div><div><dt>Meets</dt><dd>${esc(when || 'No set time')}</dd></div><div><dt>Room</dt><dd>${esc(rooms || '—')}</dd></div><div><dt>Term</dt><dd>${esc(term)}</dd></div><div><dt>Students</dt><dd>${esc(seats)}</dd></div></dl>
-<div class="tbl-wrap" tabindex="0" role="region" aria-label="Roster"><table class="roster-t"><thead><tr><th class="num">#</th><th>Student</th><th>Gr.</th><th>Student ID</th><th>Date of birth</th><th>Guardian · phone</th>${cols}</tr></thead><tbody>${rows}</tbody></table></div>
-<p class="doc-foot">Key: P present · A absent · T tardy · E excused.${skipped.length ? ` No school (school calendar): ${esc(skipped.map(d => en(d, { month: 'short', day: 'numeric' })).join(', '))}.` : ''}${out.length ? '' : ' The class has no meeting days this month.'}</p>
-<div class="roster-sign"><span>Teacher signature</span><span>Date</span></div>
-<p class="doc-foot">Confidential student information — for school use only. Printed ${esc(en(today(), { year: 'numeric', month: 'long', day: 'numeric' }))}.</p></div>`;
+<style>@page{size:letter landscape;margin:9mm 10mm}</style><div lang="en" class="fdoc roster">${fdHead({ office: 'Attendance Register', title: 'Class Roster', sub: monthEn,
+    meta: [['Class', c.name], ['Teacher', liveTeacherName(c) || '—'], ['Meets', when || 'No set time'], ['Room', rooms || '—'], ['Term', term], ['Enrolled', seats]] })}
+<div class="tbl-wrap" tabindex="0" role="region" aria-label="Roster"><table class="roster-t"><thead><tr><th class="num" scope="col">#</th><th scope="col">Student</th><th scope="col" class="c">Gr.</th><th scope="col">Student ID</th><th scope="col">Birth date</th><th scope="col">Guardian · phone</th>${cols}<th class="tot" scope="col" title="Absences">A</th><th class="tot" scope="col" title="Tardies">T</th></tr></thead><tbody>${rows}</tbody></table></div>
+<div class="roster-b"><p class="roster-key"><b>Key</b><span><i>P</i>Present</span><span><i>A</i>Absent</span><span><i>T</i>Tardy</span><span><i>E</i>Excused</span>${skipped.length ? `<span class="ns">No school (school calendar): ${esc(skipped.map(d => en(d, { month: 'short', day: 'numeric' })).join(', '))}</span>` : ''}${out.length ? '' : '<span class="ns">The class has no meeting days this month.</span>'}</p>
+<div class="roster-sign"><span>Teacher signature</span><span>Date</span><span>Reviewed by (office)</span><span>Date</span></div></div>
+${fdFoot('Confidential student information — for school use only.', `${c.name} · ${monthEn} · printed ${en(today(), { year: 'numeric', month: 'long', day: 'numeric' })}`)}</div>`;
   openModal();
 }
 const fmtEnTime = hm => new Date('2026-01-05T' + hm + ':00').toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });

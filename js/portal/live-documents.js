@@ -173,12 +173,15 @@ function liveDocContent(r) {
         ...(s.entered_on ? [P(`${name} has been enrolled since ${liveDateEn(s.entered_on)}.`)] : [])],
       attendance: [P('This is to certify that ', B(name), `${who} attends ${LIVE_SCHOOL} in ${grade} during the ${year} school year.`), ...(attLine ? [P(attLine)] : [])],
       goodStanding: [P('This letter confirms that ', B(name), `, a ${grade} student${who}, is a student in good standing at ${LIVE_SCHOOL}.`)],
-      i20: [P('This letter confirms that ', B(name), `${who} is enrolled in `, B(grade), ` at ${LIVE_SCHOOL}, an SEVP-certified school, for the ${year} academic year.`)]
+      i20: [P('This letter confirms that ', B(name), `${who} is enrolled in `, B(grade), ` at ${LIVE_SCHOOL}, an SEVP-certified school, for the ${year} academic year.`),
+        P(`Questions about this student's F-1 status may be directed to the school office.`)],
+      immunization: [P('Enclosed is a copy of the immunization record on file for ', B(name), `${who}, ${grade}, at ${LIVE_SCHOOL}.`),
+        P('This copy reflects the records on file with the school office as of the date above.')]
     }[r.type] || [P('This document certifies the requested record — ', B(I18N.en('docType.' + r.type)), ' — for ', B(name), `${who}, ${grade}, issued by the office of ${LIVE_SCHOOL}.`)];
   }
   const ref = `CCA-${r.id.slice(0, 8).toUpperCase()}`, type = I18N.en('docType.' + r.type);
   return {
-    school: LIVE_SCHOOL, address: '3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200', date: liveDateEn(today()), ref, type, title: type.toUpperCase(),
+    school: LIVE_SCHOOL, address: '3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200', date: liveDateEn(today()), ref, type, title: type.replace(/ \(International\)$/, '').toUpperCase(),
     salutation: 'To Whom It May Concern:', body, table,
     closing: 'Should you require further information, please contact the school office at (979) 694-8200.',
     signer: LIVE.profile.full_name, signerLine: `School Office · ${LIVE_SCHOOL}`,

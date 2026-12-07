@@ -155,6 +155,8 @@ function liveNav() {
   }
   const nav = [['ann', 'postNotice', 'ann'], msgs, ['gb', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['cal', 'calendar', 'cal']];
   if (liveHomerooms().length) nav.splice(2, 0, ['hr', 'homeroom', 'roster']);
+  // a teacher's own week (office staff build everyone's in Schedules, which has a My schedule tab when they teach)
+  if (!liveIsAdmin()) nav.splice(nav.length - 1, 0, ['sched', 'mySchedule', 'clock']);
   if (liveIsAdmin()) nav.splice(2, 0, ['doc', 'requests', 'inbox', liveDocPending()], ['fin', 'tuition', 'money', liveFinLate()]);
   if (liveIsAdmin()) nav.push(['roster', 'students', 'roster', liveAdmOpen()], ['classes', 'classes', 'acad'], ['sched', 'schedules', 'clock'], ['accts', 'accounts', 'users', LIVE.accts.filter(a => !a.last_sign_in_at).length]);
   return nav;
@@ -187,7 +189,7 @@ const LV = {
   att: () => liveAttView(),
   hr: () => liveHrView(),
   classes: () => liveClassesView(),
-  sched: () => liveIsAdmin() ? liveSchOfficeView() : liveSchParentView(),
+  sched: () => liveIsAdmin() ? liveSchOfficeView() : liveIsStaff() ? liveSchTeacherView() : liveSchParentView(),
   roster: () => liveStudentsView(),
   accts: () => liveAcctsView(),
   fin: () => liveIsAdmin() ? liveFinOfficeView() : liveFinParentView(),

@@ -213,7 +213,7 @@ const ua = parentAnns().filter(a => !a.read).length, um = S.threads.filter(x => 
 return [['home', 'home', 'home'], ['ann', 'announcements', 'ann', ua], ['msg', 'messages', 'msg', um], ['acad', 'academics', 'acad'], ['sched', 'schedule', 'clock'], ['doc', 'documents', 'doc', rd], ['cal', 'calendar', 'cal']];
 }
 const um = myThreads().filter(x => x.unreadT).length;
-if (S.role === 'teacher') return [['home', 'dashboard', 'home'], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['acad', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['cal', 'calendar', 'cal']];
+if (S.role === 'teacher') return [['home', 'dashboard', 'home'], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['acad', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['sched', 'mySchedule', 'clock'], ['cal', 'calendar', 'cal']];
 const pend = S.requests.filter(r => r.status < 2).length;
 const inv = S.accounts.filter(a => a.status === 'invited').length;
 const late = typeof account === 'function' ? S.fin.students.map(account).filter(x => x.status === 'overdue').length : 0;
@@ -257,9 +257,9 @@ if (!S.role) return;
 renderMe(); renderNav();
 const titles = {
   parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', sched: 'schedule', doc: 'documents', cal: 'calendar' },
-  teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', cal: 'calendar' },
+  teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', sched: 'mySchedule', cal: 'calendar' },
   admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', cal: 'calendar' },
-  live: S.role === 'live' ? (liveIsStaff() ? { ann: 'postNotice', msg: 'messages', gb: 'gradebook', att: 'attendance', hr: 'homeroom', cal: 'calendar', ...(liveIsAdmin() ? { doc: 'requests', fin: 'tuition', settings: 'settings', roster: 'students', classes: 'classes', sched: 'schedules', accts: 'accounts' } : {}) } : { ann: 'announcements', msg: 'messages', i20: 'i20', acad: 'academics', sched: 'schedule', doc: 'documents', fin: 'tuition', cal: 'calendar' }) : {} }[S.role];
+  live: S.role === 'live' ? (liveIsStaff() ? { ann: 'postNotice', msg: 'messages', gb: 'gradebook', att: 'attendance', hr: 'homeroom', sched: 'mySchedule', cal: 'calendar', ...(liveIsAdmin() ? { doc: 'requests', fin: 'tuition', settings: 'settings', roster: 'students', classes: 'classes', sched: 'schedules', accts: 'accounts' } : {}) } : { ann: 'announcements', msg: 'messages', i20: 'i20', acad: 'academics', sched: 'schedule', doc: 'documents', fin: 'tuition', cal: 'calendar' }) : {} }[S.role];
 if (!titles[S.view]) S.view = S.role === 'live' ? 'cal' : 'home';
 document.getElementById('ptitle').textContent = t('title.' + titles[S.view]);
 const V = { parent: P, teacher: T, admin: A, live: LV }[S.role];
@@ -439,6 +439,7 @@ toast(t('toast.reqSubmitted')); render();
 
 // ---------- teacher ----------
 const T = {
+sched: () => schTeacherDemoView(),
 home() {
 const um = myThreads().filter(x => x.unreadT).length;
 return `<div class="welcome"><div class="img" style="background-image:url(../img/2-800.webp)"></div>
@@ -712,7 +713,11 @@ const bodies = {
   enrollment: [P('This letter certifies that ', B(s.name), ` (Date of Birth: ${s.dob}; Student ID: ${s.id}) is currently enrolled as a full-time student in `, B(grade), ` at ${school} for the 2026–2027 academic year.`),
                P(`${s.name} has been enrolled continuously since ${s.entered} and is in good academic and disciplinary standing.`)],
   attendance: [P('This is to certify that ', B(s.name), ` (Student ID: ${s.id}) has attended ${school} in ${grade} during the Fall Semester 2026, with an attendance rate of 98%.`)],
-  goodStanding: [P('This letter confirms that ', B(s.name), `, a ${grade} student (Student ID: ${s.id}), is a student in good standing academically, spiritually and behaviorally at ${school}.`)]
+  goodStanding: [P('This letter confirms that ', B(s.name), `, a ${grade} student (Student ID: ${s.id}), is a student in good standing academically, spiritually and behaviorally at ${school}.`)],
+  i20: [P('This letter confirms that ', B(s.name), ` (Date of Birth: ${s.dob}; Student ID: ${s.id}) is enrolled as a full-time student in `, B(grade), ` at ${school}, an SEVP-certified school, for the 2026–2027 academic year.`),
+        P(`Questions about this student's F-1 status may be directed to the school office.`)],
+  immunization: [P('Enclosed is a copy of the immunization record on file for ', B(s.name), ` (Date of Birth: ${s.dob}; Student ID: ${s.id}), ${grade}, at ${school}.`),
+        P('This copy reflects the records on file with the school office as of the date above.')]
 };
 // report cards and transcripts carry the student's grades (from the live gradebook) and attendance
 const gt = gradeTable(s, r.type);
@@ -721,7 +726,7 @@ const ref = `CCA-${r.id}`;
 if (r.unofficial) return { ...docBase(), title: (r.type === 'transcript' ? 'UNOFFICIAL TRANSCRIPT' : 'REPORT CARD — UNOFFICIAL COPY'), ref: `${s.id} · unofficial` };
 return docBase();
 function docBase() { return {
-  school, address: '3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200', date: 'November 20, 2026', ref, type, title: type.toUpperCase(),
+  school, address: '3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200', date: 'November 20, 2026', ref, type, title: type.replace(/ \(International\)$/, '').toUpperCase(),
   salutation: 'To Whom It May Concern:',
   body: bodies[r.type] || [P('This document certifies the requested record — ', B(type), ' — for ', B(s.name), ` (Student ID: ${s.id}), ${grade}, issued by the Office of the Registrar of ${school}.`)],
   closing: 'Should you require further information, please contact the school office at (979) 694-8200.',
@@ -786,6 +791,18 @@ ${c.unofficial ? '' : certSeal()}</div>
 <footer class="cert-f"><p>${esc(c.address)} · office@bvcca.com</p><p>${esc(c.demo)}</p></footer></div>`;
 openModal();
 }
+// ---------- printed office forms (statement, application, class roster): one letterhead ----------
+// fdHead({ office, title, sub, meta: [[label, value, strong?]] }) and fdFoot(left, right); English only.
+const FD_ADDR = ['3200 Cavitt Avenue · Bryan, Texas 77801', '(979) 694-8200 · office@bvcca.com'];
+function fdHead(o) {
+  return `<header class="fd-h"><div class="fd-brand"><svg viewBox="0 0 140 200" role="img" aria-label="School crest"><use href="#crest"/></svg>
+<div><small>Brazos Valley</small><b>Cornerstone Christian Academy</b>${FD_ADDR.map(l => `<span>${esc(l)}</span>`).join('')}</div></div>
+<div class="fd-title"><small>${esc(o.office)}</small><h2>${esc(o.title)}</h2>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</div></header>
+${o.meta ? `<dl class="fd-meta">${o.meta.filter(m => m && m[1] != null && m[1] !== '').map(([k, v, strong]) => `<div${strong ? ' class="hl"' : ''}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}`;
+}
+const fdFoot = (left, right = '') => `<footer class="fd-f"><span>${esc(left)}</span><span>${esc(right)}</span></footer>`;
+const fdDate = iso => new Date(iso.slice(0, 10) + 'T12:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
 // "Brazos Valley Cornerstone Christian Academy" -> ["Brazos Valley", "Cornerstone Christian Academy"]
 const certSplit = name => { const m = name.match(/^(Brazos Valley)\s+(.*)$/); return m ? [m[1], m[2]] : ['', name] };
 // the school's gold foil seal (img/seal-cert, built by tools/seal); official copies only

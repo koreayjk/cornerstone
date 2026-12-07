@@ -291,7 +291,7 @@ ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></
     const { PDFDocument, StandardFonts, rgb } = await loadPdfLib();
     const form = FORMS[formId], v = ST[formId];
     const doc = await PDFDocument.create();
-    doc.setTitle(form.pdfTitle); doc.setAuthor('Cornerstone Christian Academy'); doc.setCreator('Cornerstone website (online form)'); doc.setCreationDate(new Date());
+    doc.setTitle(form.pdfTitle); doc.setAuthor('Brazos Valley Cornerstone Christian Academy'); doc.setCreator('Cornerstone website (online form)'); doc.setCreationDate(new Date());
     const font = { r: await doc.embedFont(StandardFonts.Helvetica), b: await doc.embedFont(StandardFonts.HelveticaBold), i: await doc.embedFont(StandardFonts.TimesRomanItalic) };
     const ink = rgb(0.11, 0.11, 0.12), muted = rgb(0.43, 0.43, 0.45), gold = rgb(0.54, 0.42, 0.12), line = rgb(0.82, 0.82, 0.84);
     const L = 54, R = 558, W = R - L, BOT = 64;
@@ -311,15 +311,16 @@ ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></
     const text = (s, x, yy, size, f = font.r, color = ink) => page.drawText(pdfSafe(s), { x, y: yy, size, font: f, color });
     const newPage = () => {
       page = doc.addPage([612, 792]); y = 792 - 48;
-      if (doc.getPageCount() > 1) { text(`Cornerstone Christian Academy · ${form.pdfTitle}`, L, y, 8, font.r, muted); y -= 24 }
+      if (doc.getPageCount() > 1) { text(`Brazos Valley Cornerstone Christian Academy · ${form.pdfTitle}`, L, y, 8, font.r, muted); y -= 24 }
     };
     const need = h => { if (y - h < BOT) newPage() };
     // letterhead
     newPage();
     const crest = await doc.embedPng(await fetch(Layout.root + 'img/crest.png').then(r => r.arrayBuffer()));
     page.drawImage(crest, { x: L, y: y - 40, width: 28, height: 40 });
-    text('Cornerstone Christian Academy', L + 38, y - 15, 13, font.b);
-    text('3200 Cavitt Avenue · Bryan, TX 77801 · (979) 694-8200 · office@bvcca.com', L + 38, y - 30, 8.5, font.r, muted);
+    text('BRAZOS VALLEY', L + 38, y - 10, 7, font.b, gold);
+    text('Cornerstone Christian Academy', L + 38, y - 25, 13, font.b);
+    text('3200 Cavitt Avenue · Bryan, TX 77801 · (979) 694-8200 · office@bvcca.com', L + 38, y - 38, 8.5, font.r, muted);
     y -= 52;
     page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 1.2, color: rgb(201 / 255, 161 / 255, 59 / 255) });
     y -= 30;
@@ -353,8 +354,8 @@ ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></
       row.push(c);
       if (wide) flush();
     };
-    const heading = s => {
-      flush(); need(40); y -= 12;
+    const heading = (s, keep = 0) => {
+      flush(); need(40 + keep); y -= 12;
       text(s.toUpperCase(), L, y, 9, font.b, gold); y -= 6;
       page.drawLine({ start: { x: L, y }, end: { x: R, y }, thickness: 0.6, color: line }); y -= 14;
     };
@@ -381,7 +382,9 @@ ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></
     for (const s of form.sections) {
       if (!isOn(s.when, v) || s.pdfSkip) continue;
       if (s.repeat && !(v[s.repeat.id] || []).length) continue;
-      heading(en(s.k));
+      // a section that ends with a signature line stays on one page with it (rough height: notes as wrapped, other answers ~34pt)
+      const keep = s.pdfSign && !s.repeat ? Math.min(420, s.fields.filter(f => isOn(f.when, v)).reduce((h, f) => h + (f.t === 'note' ? wrap(en(f.key), font.r, 8.5, W).length * 11 + 6 : 34), 0) + 62) : 0;
+      heading(en(s.k), keep);
       const items = s.repeat ? v[s.repeat.id] : [v];
       items.forEach((it, i) => {
         if (s.repeat) { flush(); need(30); text(en(s.repeat.item, { n: i + 1 }), L, y, 10, font.b); y -= 16 }
@@ -403,7 +406,7 @@ ${formId === 'application' ? `<div class="fm-captcha" id="fm-application-cap"></
     flush();
     const n = doc.getPageCount();
     doc.getPages().forEach((p, i) => {
-      const s = `Completed online at the Cornerstone Christian Academy website · Page ${i + 1} of ${n}`;
+      const s = `Completed online at the Brazos Valley Cornerstone Christian Academy website · Page ${i + 1} of ${n}`;
       p.drawText(s, { x: L, y: 36, size: 7.5, font: font.r, color: muted });
     });
     return doc.save();

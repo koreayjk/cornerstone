@@ -574,6 +574,7 @@ set local role authenticated;
 do $$ begin
   assert (select count(*) from public.class_meetings) = 2, 'teacher: reads class times';
   assert tst.n($q$update public.class_meetings set room = 'X'$q$) = 0, 'teacher: cannot change class times';
+  assert tst.n($q$update public.classes set capacity = 99$q$) = 0, 'teacher: cannot change a class capacity';
   assert tst.err($q$insert into public.grade_classes (grade, class_id) values (4, 'c0000000-0000-4000-8000-000000000002')$q$) = '42501', 'teacher: cannot set a grade schedule';
 end $$;
 reset role;
@@ -583,6 +584,8 @@ do $$ begin
   assert tst.err($q$insert into public.grade_classes (grade, class_id) values (4, 'c0000000-0000-4000-8000-000000000002')$q$) = 'ok', 'office: sets a grade schedule';
   assert tst.err($q$insert into public.class_meetings (class_id, weekday, starts_at, ends_at) values ('c0000000-0000-4000-8000-000000000001', 3, '10:00', '09:00')$q$) = '23514', 'a class ends after it starts';
   assert tst.n($q$delete from public.class_meetings where weekday = 1$q$) = 1, 'office: removes a class time';
+  assert tst.n($q$update public.classes set capacity = 15 where id = 'c0000000-0000-4000-8000-000000000001'$q$) = 1, 'office: sets a class capacity';
+  assert tst.err($q$update public.classes set capacity = 0$q$) = '23514', 'a capacity is at least 1';
 end $$;
 reset role;
 

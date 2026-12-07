@@ -913,5 +913,16 @@
   "sch.f.order": "종료 시간은 시작 시간보다 늦어야 합니다.",
   "sch.f.self": "이 수업의 시간끼리 같은 요일에 겹칩니다.",
   "sch.f.teacherBusy": "선생님이 그 시간에 이미 {names} 수업이 있습니다. 그래도 저장할까요?",
-  "sch.pickDay": "요일 선택"
+  "sch.pickDay": "요일 선택",
+  "cap.field": "정원",
+  "cap.none": "제한 없음",
+  "cap.overQ": "{name}의 정원은 {cap}명인데 {n}명이 선택되어 있습니다. 그래도 저장할까요?",
+  "cap.seats": "신청 {n} / 정원 {cap}명",
+  "cap.after": "→ 적용 후 {n}명",
+  "cap.full": "정원 마감",
+  "cap.fullQ": "{name}은(는) 정원이 찼습니다 ({n} / {cap}명). 그래도 추가할까요?",
+  "cap.overList": "적용하면 정원을 넘는 수업: {list}",
+  "roster.print": "출석부",
+  "roster.printA": "{name} 출석부 인쇄",
+  "roster.month": "월"
 }

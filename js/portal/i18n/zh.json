@@ -913,5 +913,16 @@
   "sch.f.order": "结束时间必须晚于开始时间。",
   "sch.f.self": "该课程的两个时间在同一天重叠。",
   "sch.f.teacherBusy": "该老师在此时间已有 {names}。仍要保存吗？",
-  "sch.pickDay": "选择日期"
+  "sch.pickDay": "选择日期",
+  "cap.field": "容量",
+  "cap.none": "不限",
+  "cap.overQ": "{name} 容量为 {cap} 人，已勾选 {n} 人。仍要保存吗？",
+  "cap.seats": "已选 {n} / {cap} 人",
+  "cap.after": "→ 应用后 {n} 人",
+  "cap.full": "已满",
+  "cap.fullQ": "{name} 已满（{n} / {cap} 人）。仍要加入该学生吗？",
+  "cap.overList": "应用后超出容量：{list}",
+  "roster.print": "点名册",
+  "roster.printA": "打印 {name} 的点名册",
+  "roster.month": "月份"
 }

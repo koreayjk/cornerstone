@@ -3,7 +3,7 @@ const { test, expect } = require('./fixtures');
 const fs = require('fs');
 const { LANGS, open, layoutIssues, axe } = require('./helpers');
 
-const VIEWS = { parent: ['home', 'ann', 'msg', 'acad', 'doc', 'cal'], teacher: ['home', 'ann', 'msg', 'acad', 'att', 'cal'], admin: ['home', 'doc', 'students', 'fin', 'settings', 'people', 'ann', 'msg', 'cal'] };
+const VIEWS = { parent: ['home', 'ann', 'msg', 'acad', 'sched', 'doc', 'cal'], teacher: ['home', 'ann', 'msg', 'acad', 'att', 'sched', 'cal'], admin: ['home', 'doc', 'students', 'fin', 'settings', 'people', 'ann', 'msg', 'cal'] };
 
 for (const lang of LANGS) {
   test(`portal [${lang}]: every role, view and child renders cleanly`, async ({ page }, info) => {
@@ -26,7 +26,7 @@ for (const lang of LANGS) {
 test('mobile tab bar shows every item for each role', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile', 'mobile only');
   await open(page, 'portal/', 'en');
-  for (const [role, n] of [['parent', 7], ['teacher', 6], ['admin', 8]]) {
+  for (const [role, n] of [['parent', 7], ['teacher', 7], ['admin', 8]]) {
     await page.evaluate(r => enter(r), role);
     await expect(page.locator('#mtab button')).toHaveCount(n);
   }
@@ -320,7 +320,7 @@ test('office: a new student joins billing; settings, extra charges, late fees, s
   expect(a.owed).toBeCloseTo(owedBefore + 30 * a.late, 2);
   // statement and reminders (in the family's language)
   await page.evaluate(() => openStatement('Martinez'));
-  await expect(page.locator('#doc')).toContainText('TUITION STATEMENT');
+  await expect(page.locator('#doc h2')).toHaveText('Tuition Statement');
   await expect(page.locator('#doc')).toContainText('Mia Martinez');
   await page.evaluate(() => { closeModal(); return openReminders(['Martinez']) });
   await expect(page.locator('#doc .rem-i')).toContainText('Recordatorio de colegiatura');

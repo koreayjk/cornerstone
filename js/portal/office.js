@@ -149,23 +149,33 @@ function openStatement(family) {
   const g = guardian(kids[0] || { guardians: [] });
   const label = r => r.label === 'reg' ? 'Registration fee' : r.label === 'year' ? 'Tuition — full year' : r.label === 'sem1' ? 'Tuition — fall semester' : r.label === 'sem2' ? 'Tuition — spring semester'
     : r.label.startsWith('x:') ? ({ ec: 'Extended care', late: 'Late fee', nsf: 'Returned payment fee', sat: 'Saturday school', det: 'Detention fee', other: 'Other' }[r.label.slice(2)] + (r.note ? ` (${r.note})` : '')) : `Tuition — ${new Date(r.label + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`;
-  const usd = x => '$' + x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const usd = x => (x < 0 ? '−' : '') + '$' + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const short = iso => new Date(iso + 'T12:00:00').toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
+  const METHOD = { draft: 'bank draft', card: 'card', check: 'check', cash: 'cash' };
   const owed = accts.reduce((a, x) => a + x.owed, 0), credit = accts.reduce((a, x) => a + x.ahead, 0);
+  const billed = accts.reduce((a, x) => a + x.rows.filter(r => r.due <= asOf).reduce((b, r) => b + r.amount, 0), 0), paid = accts.reduce((a, x) => a + x.paid, 0);
+  const plan = s => ({ I: 'Plan I · Full day', II: 'Plan II · Core (K–5)', III: 'Plan III · Homeschool' })[s.plan] || '';
+  const year = (() => { const y = +asOf.slice(0, 4) - (+asOf.slice(5, 7) < 8 ? 1 : 0); return `${y}–${y + 1}` })();
+  // one ledger per student: charges due by the statement date and every payment, with a running balance
   const sec = a => {
-    const lines = a.rows.filter(r => r.due <= asOf).map(r => `<tr><td>${esc(new Date(r.due + 'T12:00:00').toLocaleDateString('en-US'))}</td><td>${esc(label(r))}</td><td class="num">${usd(r.amount)}</td><td class="num">${usd(r.paid)}</td></tr>`).join('');
-    const pays = S.fin.payments.filter(p => p.student === a.s.id).sort((x, y) => x.date.localeCompare(y.date)).map(p => `${new Date(p.date + 'T12:00:00').toLocaleDateString('en-US')} ${usd(p.amount)} (${({ draft: 'bank draft', card: 'card', check: 'check', cash: 'cash' })[p.method]})`).join(' · ');
-    return `<h3>${esc(a.s.name)} · ${a.s.grade === 0 ? 'Kindergarten' : 'Grade ' + a.s.grade}</h3>
-<table class="doc-t"><tr><th>Due</th><th>Charge</th><th>Amount</th><th>Paid</th></tr>${lines}</table>
-<p class="doc-foot">Payments received: ${esc(pays || 'none')}. ${a.owed ? `Balance due: <b>${usd(a.owed)}</b>.` : a.ahead ? `Credit: ${usd(a.ahead)}.` : 'Account up to date.'}</p>`;
+    const items = [...a.rows.filter(r => r.due <= asOf).map(r => ({ d: r.due, what: label(r), ch: r.amount, k: 0 })),
+      ...S.fin.payments.filter(p => p.student === a.s.id).map(p => ({ d: p.date, what: `Payment received — ${METHOD[p.method] || p.method}${p.note ? ` (${p.note})` : ''}`, pay: p.amount, k: 1 }))]
+      .sort((x, y) => x.d.localeCompare(y.d) || x.k - y.k);
+    let bal = 0;
+    const lines = items.map(x => { bal += (x.ch || 0) - (x.pay || 0); return `<tr><td>${esc(short(x.d))}</td><td>${esc(x.what)}</td><td class="num">${x.ch ? usd(x.ch) : ''}</td><td class="num">${x.pay ? usd(x.pay) : ''}</td><td class="num">${usd(Math.round(bal * 100) / 100)}</td></tr>` }).join('');
+    const end = a.owed ? `Balance due ${usd(a.owed)}` : a.ahead ? `Credit ${usd(a.ahead)}` : 'Paid to date';
+    const next = a.next ? `Next payment: ${usd(a.next.amount - a.next.paid)} due ${fdDate(a.next.due)}.` : '';
+    return `<section class="fd-sec"><h3>${esc(a.s.name)}<span>${esc(a.s.grade === 0 ? 'Kindergarten' : a.s.grade === -1 ? 'Pre-K' : 'Grade ' + a.s.grade)}${plan(a.s) ? ' · ' + esc(plan(a.s)) : ''}</span></h3>
+<table class="fd-t"><thead><tr><th>Date</th><th>Description</th><th class="num">Charges</th><th class="num">Payments</th><th class="num">Balance</th></tr></thead><tbody>${lines || '<tr><td colspan="5">No activity yet.</td></tr>'}</tbody>
+<tfoot><tr><td colspan="2">${esc(next)}</td><td colspan="3" class="num">${esc(end)}</td></tr></tfoot></table></section>`;
   };
   document.getElementById('doc').innerHTML = `<div class="doc-actions"><button onclick="closeModal()">${esc(t('docm.close'))}</button><button class="pri" onclick="window.print()">${esc(t('docm.print'))}</button></div>
-<div lang="en"><div class="lh"><svg viewBox="0 0 44 52"><use href="#crest"/></svg><div><b>Brazos Valley Cornerstone Christian Academy</b><small>3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200</small></div></div>
-<p style="text-align:right">Statement date: ${esc(new Date(asOf + 'T12:00:00').toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }))}</p>
-<h2>TUITION STATEMENT</h2><p><b>${esc(g.name)}</b>${S.role === 'live' ? '' : ` · ${esc(family)} family`}</p>
+<div lang="en" class="fdoc">${fdHead({ office: 'Business Office', title: 'Tuition Statement', sub: `School year ${year}`,
+    meta: [['Statement date', fdDate(asOf)], ['Account', g.name], ['Students', kids.map(s => s.name).join(', ')]] })}
+<div class="fd-sum"><div><dt>Charges to date</dt><dd>${usd(billed)}</dd></div><div><dt>Payments received</dt><dd>${usd(paid)}</dd></div><div class="hl"><dt>${owed ? 'Total balance due' : credit ? 'Total credit' : 'Balance'}</dt><dd>${owed ? usd(owed) : credit ? usd(credit) : '$0.00'}</dd></div></div>
 ${accts.map(sec).join('')}
-<p style="font-size:15px;margin-top:18px"><b>${owed ? `Total balance due: ${usd(owed)}` : credit ? `Total credit: ${usd(credit)}` : 'All accounts are up to date.'}</b></p>
-<p class="doc-foot">Monthly drafts are taken on the ${S.cfg.dueDay}th. Questions: office@bvcca.com · (979) 694-8200. Office hours Monday–Friday, 7:30 AM–3:30 PM.</p>
-${S.role === 'live' ? '' : '<p style="margin-top:30px;font-size:11px;color:#777;text-align:center">Demo statement — sample data only.</p>'}</div>`;
+<p class="fd-note">Monthly drafts are taken on the ${S.cfg.dueDay}th of each month. Payments are applied to the oldest charge first. Questions: office@bvcca.com · (979) 694-8200 · Monday–Friday, 7:30 AM–3:30 PM.</p>
+${fdFoot(S.role === 'live' ? `Statement for ${g.name}` : 'Demo statement — sample data only.', `Issued ${fdDate(today())}`)}</div>`;
   openModal();
 }
 

@@ -929,5 +929,17 @@
   "cap.overList": "Over capacity once applied: {list}",
   "roster.print": "Roster",
   "roster.printA": "Print the roster for {name}",
-  "roster.month": "Month"
+  "roster.month": "Month",
+  "nav.mySchedule": "My schedule",
+  "tab.mySchedule": "Schedule",
+  "title.mySchedule": "My schedule",
+  "sch.tab.mine": "My schedule",
+  "sch.t.title": "My week",
+  "sch.t.sub": {
+    "one": "{n} class · {h} hours of class a week",
+    "other": "{n} classes · {h} hours of class a week"
+  },
+  "sch.th.students": "Students",
+  "sch.t.empty": "No classes are assigned to you yet.",
+  "sch.t.note": "The school office sets class times and rooms. For a change, please message the office."
 }

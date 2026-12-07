@@ -178,22 +178,29 @@ function liveAdmShowApp(id) {
     m10: '10 months', m12: '12 months', altNone: '—', altYear: 'Full year in advance', altSem: 'By semester', altOther: 'Other', draftYes: 'Yes (ACH form on paper)', draftNo: 'No' };
   const val = x => x === true ? 'Yes' : x == null || x === '' ? '' : String(opt[x] || x);
   const rows = list => list.map(([k, x]) => [k, val(x)]).filter(([, x]) => x)
-    .map(([k, x]) => `<tr><th>${esc(k)}</th><td>${esc(x)}</td></tr>`).join('');
-  const sec = (title, list) => { const r = rows(list); return r ? `<h3>${esc(title)}</h3><table class="doc-t app-t">${r}</table>` : '' };
+    .map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('');
+  const sec = (title, list, wide) => { const r = rows(list); return r ? `<section class="fd-sec"><h3>${esc(title)}</h3><dl class="fd-grid${wide ? ' wide' : ''}">${r}</dl></section>` : '' };
   const person = p => [['Name', v[p + 'Name']], ['Salutation', v[p + 'Salutation']], ['Cell', v[p + 'Cell']], ['Email', v[p + 'Email']], ['Occupation', v[p + 'Occupation']], ['Employer', v[p + 'Employer']], ['Church', v[p + 'Church']], ['Congregation', v[p + 'Congregation']]];
   const others = (v.stu || []).filter((x, i) => i !== (a.app_index || 0)).map(x => `${x.first || ''} ${x.last || ''} (${x.grade || ''})`.trim()).join(', ');
   const addr = [v.street, [v.city, v.state].filter(Boolean).join(', '), v.zip].filter(Boolean).join(' ');
+  const name = [st.first, st.middle, st.last].filter(Boolean).join(' ');
+  const LANG = { en: 'English', ko: 'Korean', zh: 'Chinese', es: 'Spanish' };
+  const gradeEn = g => g === 'K' ? 'Kindergarten' : g === 'PK' || g === 'Pre-K' ? 'Pre-K' : g ? 'Grade ' + g : '';
+  const dt = x => /^\d{4}-\d{2}-\d{2}$/.test(x || '') ? new Date(x + 'T12:00').toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' }) : x;
+  const usd = x => x === '' || x == null || isNaN(+x) ? x : '$' + (+x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   document.getElementById('doc').innerHTML = `<div class="doc-actions"><button onclick="closeModal()">${esc(t('docm.close'))}</button><button class="pri" onclick="window.print()">${esc(t('docm.print'))}</button></div>
-<div lang="en"><div class="lh"><svg viewBox="0 0 44 52"><use href="#crest"/></svg><div><b>Brazos Valley Cornerstone Christian Academy</b><small>3200 Cavitt Avenue · Bryan, Texas 77801 · (979) 694-8200</small></div></div>
-<h2>APPLICATION FOR ADMISSION</h2><p>Submitted online ${esc(new Date(app.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }))} · form language ${esc(app.lang.toUpperCase())}</p>
-${sec('Student', [['Name', [st.first, st.middle, st.last].filter(Boolean).join(' ')], ['Date of birth', st.dob], ['Sex', st.sex], ['Grade applying for', st.grade], ['Program', st.program], ['Limitations / health', st.limits], ['Previous school', [st.prevSchool, st.prevLoc].filter(Boolean).join(', ')], ['Religious reference', [st.relRef, st.relPhone].filter(Boolean).join(' · ')], ['School reference', [st.schRef, st.schPhone].filter(Boolean).join(' · ')], ['Also applying', others]])}
+<div lang="en" class="fdoc">${fdHead({ office: 'Admissions Office', title: 'Application for Admission', sub: 'Submitted online',
+    meta: [['Applicant', name], ['Grade applying for', gradeEn(st.grade)], ['Received', fdDate(app.created_at)], ['Form language', LANG[app.lang] || app.lang.toUpperCase()]] })}
+${sec('Student', [['Name', name], ['Date of birth', dt(st.dob)], ['Sex', st.sex], ['Grade applying for', gradeEn(st.grade)], ['Program', st.program], ['Limitations / health', st.limits], ['Previous school', [st.prevSchool, st.prevLoc].filter(Boolean).join(', ')], ['Religious reference', [st.relRef, st.relPhone].filter(Boolean).join(' · ')], ['School reference', [st.schRef, st.schPhone].filter(Boolean).join(' · ')], ['Also applying', others]])}
 ${sec('Family', [['Address', addr], ['Home phone', v.homePhone], ['Cell', v.cell], ['Email', v.email], ['Church', v.church], ['Parents divorced', v.divorced]])}
 ${sec('Father', person('fa'))}${sec('Mother', person('mo'))}
 ${sec('Other children in the family', (v.kid || []).map((k, i) => [`Child ${i + 1}`, [k.kidName, k.kidGrade].filter(Boolean).join(' · ')]))}
-${sec('Agreements', [['Medical release (initials)', v.initMed], ['School policies (initials)', v.initPol], ['Delinquent fees (initials)', v.initLate], ['Referred by', v.referral], ['Signature', v.signature], ['Date', v.date]])}
-${sec('Tuition', [['Monthly bank draft', v.draft], ['Yearly total (estimate)', v.total], ['Months', v.months], ['Monthly payment', v.monthly], ['Other arrangement', v.alt]])}
-${sec('Extended care', v.ecWant ? [['Requested', true], ['Children', v.ecKids], ['Start', v.ecStart], ['Times', v.ecTimes]] : [])}
-<p class="doc-foot">Bank account numbers are never sent online; ask the family for the signed ACH form.</p></div>`;
+${sec('Agreements', [['Medical release (initials)', v.initMed], ['School policies (initials)', v.initPol], ['Delinquent fees (initials)', v.initLate], ['Referred by', v.referral], ['Signature (typed)', v.signature], ['Date', dt(v.date)]])}
+${sec('Tuition', [['Monthly bank draft', v.draft], ['Yearly total (estimate)', usd(v.total)], ['Months', v.months], ['Monthly payment', usd(v.monthly)], ['Other arrangement', v.alt]])}
+${sec('Extended care', v.ecWant ? [['Requested', true], ['Children', v.ecKids], ['Start', dt(v.ecStart)], ['Times', v.ecTimes]] : [])}
+<section class="fd-sec fd-office"><h3>For office use</h3><div class="fd-lines"><span>Interview date</span><span>Trial days</span><span>Decision</span><span>Staff initials</span></div></section>
+<p class="fd-note">Bank account numbers are never sent online; ask the family for the signed ACH form.</p>
+${fdFoot('Confidential — admissions record', `Printed ${fdDate(today())}`)}</div>`;
   openModal();
 }
 

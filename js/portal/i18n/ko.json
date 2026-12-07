@@ -924,5 +924,16 @@
   "cap.overList": "적용하면 정원을 넘는 수업: {list}",
   "roster.print": "출석부",
   "roster.printA": "{name} 출석부 인쇄",
-  "roster.month": "월"
+  "roster.month": "월",
+  "nav.mySchedule": "내 시간표",
+  "tab.mySchedule": "시간표",
+  "title.mySchedule": "내 시간표",
+  "sch.tab.mine": "내 시간표",
+  "sch.t.title": "이번 주 수업",
+  "sch.t.sub": {
+    "other": "수업 {n}개 · 주 {h}시간"
+  },
+  "sch.th.students": "학생 수",
+  "sch.t.empty": "아직 배정된 수업이 없습니다.",
+  "sch.t.note": "수업 시간과 교실은 교무실에서 정합니다. 변경이 필요하면 교무실에 메시지를 보내 주세요."
 }

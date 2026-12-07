@@ -584,8 +584,8 @@ test('a parent sees each child’s balance and payments', async ({ page }, info)
   problems.push(...await layoutIssues(page, '#portal'));
   if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
   await page.getByRole('button', { name: 'Statement' }).click();
-  await expect(page.locator('#doc')).toContainText('TUITION STATEMENT');
-  await expect(page.locator('#doc')).toContainText('Total balance due: $3,231.12');
+  await expect(page.locator('#doc h2')).toHaveText('Tuition Statement');
+  await expect(page.locator('#doc .fd-sum .hl')).toContainText('Total balance due$3,231.12');
   await expect(page.locator('#doc')).not.toContainText('Demo statement');
   expect(problems).toEqual([]);
 });
@@ -664,11 +664,13 @@ test('an online application reaches the board and prefills enrollment, tuition a
   // the application in full, in English like the school's records
   await young.getByRole('button', { name: 'Application' }).click();
   const doc = page.locator('#doc');
-  await expect(doc).toContainText('APPLICATION FOR ADMISSION');
-  await expect(doc.locator('tr', { hasText: 'Date of birth' })).toContainText('2021-04-05');
-  await expect(doc.locator('tr', { hasText: 'Program' })).toContainText('Core curriculum, part day (K–5)');
-  await expect(doc.locator('tr', { hasText: 'Also applying' })).toContainText('Older Applicant (7)');
-  await expect(doc.locator('tr', { hasText: 'Address' })).toContainText('1 Example Lane Bryan, TX 77801');
+  await expect(doc.locator('h2')).toHaveText('Application for Admission');
+  const field = k => doc.locator('.fd-grid > div', { has: page.locator('dt', { hasText: k }) }).first();
+  await expect(field('Date of birth')).toContainText('04/05/2021');
+  await expect(field('Program')).toContainText('Core curriculum, part day (K–5)');
+  await expect(field('Also applying')).toContainText('Older Applicant (7)');
+  await expect(field('Address')).toContainText('1 Example Lane Bryan, TX 77801');
+  await expect(doc.locator('.fd-meta')).toContainText('Kindergarten');
   if (info.project.name === 'desktop') problems.push(...await axe(page, '#doc'));
   await page.evaluate(() => closeModal());
 
@@ -1066,17 +1068,20 @@ test('the office sees seats against capacity and prints a class roster', async (
   await page.getByRole('button', { name: 'Print the roster for English II' }).click();
   await page.selectOption('#rosterMonth', '2026-11');
   const doc = page.locator('#doc');
-  await expect(doc.locator('h2')).toHaveText('CLASS ROSTER & ATTENDANCE · NOVEMBER 2026');
-  await expect(doc.locator('.roster-meta')).toContainText('Mrs. Demo Teacher');
-  await expect(doc.locator('.roster-meta')).toContainText('Mon, Tue, Wed, Thu, Fri 8:30 AM–9:20 AM');
+  await expect(doc.locator('h2')).toHaveText('Class Roster');
+  await expect(doc.locator('.fd-title')).toContainText('November 2026');
+  await expect(doc.locator('.fd-meta')).toContainText('Mrs. Demo Teacher');
+  await expect(doc.locator('.fd-meta')).toContainText('Mon, Tue, Wed, Thu, Fri 8:30 AM–9:20 AM');
   await expect(doc.locator('th.rd')).toHaveCount(16);                 // 21 weekdays − Thanksgiving week
+  await expect(doc.locator('th.rd.wk')).toHaveCount(3);               // a rule before each new week (Nov 9, 16, 30)
   const r1 = doc.locator('tbody tr').first();
   await expect(r1).toContainText('Student, Demo');
   await expect(r1).toContainText('DEMO-7');
   await expect(r1).toContainText('04/02/2011');
-  await expect(r1).toContainText('Pat Student · (979) 555-0100');
+  await expect(r1.locator('td.gd')).toHaveText('Pat Student(979) 555-0100');
   await expect(doc).not.toContainText('Peanut');                      // health notes stay off the sheet
-  await expect(doc.locator('.doc-foot').first()).toContainText('No school (school calendar): Nov 23, Nov 24');
+  await expect(doc.locator('.roster-key .ns')).toContainText('No school (school calendar): Nov 23, Nov 24');
+  await expect(doc.locator('.roster-sign')).toContainText('Teacher signature');
   if (info.project.name === 'desktop') problems.push(...await axe(page, '#docModal'));
   await page.getByRole('button', { name: 'Close' }).click();
   // capacity in the class form
@@ -1087,4 +1092,40 @@ test('the office sees seats against capacity and prints a class roster', async (
   expect(writes.filter(w => w.table === 'classes' && w.m === 'PATCH').at(-1).body).toMatchObject({ capacity: 20 });
   problems.push(...await layoutIssues(page, '#portal'));
   expect(problems).toEqual([]);
+});
+
+test('a teacher sees their own week, and office staff who teach see it in Schedules', async ({ page }, info) => {
+  const tables = SCH_TABLES();
+  tables.classes = tables.classes.map(c => c.id === 'c-k' ? c : { ...c, teacher_id: 'u-office', teacher: { full_name: 'Office Tester' } });
+  tables.classes[1].period = 2;
+  tables.enrollments = [{ student_id: 's-1', class_id: 'c-eng' }, { student_id: 's-2', class_id: 'c-eng' }, { student_id: 's-1', class_id: 'c-alg' }];
+  await mockSupabase(page, { role: 'teacher', tables });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page, 'teacher@example.com');
+  await page.evaluate(() => go('sched'));
+  await expect(page.locator('#ptitle')).toHaveText('My schedule');
+  await expect(page.locator('.sch-teacher .sub')).toContainText('Office Tester · 3 classes · 8.8 hours of class a week');
+  await expect(page.locator('.sch-teacher .tt-b')).toHaveCount(11);
+  await expect(page.locator('.sch-teacher .tt-b.hit')).toHaveCount(2);             // Art overlaps English II on Monday
+  const eng = page.locator('.sch-t tr', { hasText: 'English II' });
+  await expect(eng).toContainText('201');
+  await expect(eng.locator('.num')).toHaveText('2');
+  await expect(page.locator('.sch-t tr', { hasText: 'Algebra II' })).toContainText('Period 2');
+  await expect(page.locator('.sch-t tr', { hasText: 'Kinder Reading' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Add|^Remove/ })).toHaveCount(0);   // read only
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  expect(problems).toEqual([]);
+});
+
+test('office staff who teach find their week under Schedules', async ({ page }) => {
+  const tables = SCH_TABLES();
+  tables.classes[0] = { ...tables.classes[0], teacher_id: 'u-office', teacher: { full_name: 'Office Tester' } };
+  await mockSupabase(page, { tables });
+  await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('sched'));
+  await page.getByRole('button', { name: 'My schedule' }).click();
+  await expect(page.locator('.sch-teacher .sub')).toContainText('1 class · 4.2 hours');
+  await expect(page.locator('.sch-teacher .tt-b')).toHaveCount(5);
 });

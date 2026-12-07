@@ -103,11 +103,9 @@ textarea{min-height:110px;resize:vertical}
 .role small{color:var(--muted);font-size:12.5px}
 .modal{position:fixed;inset:0;z-index:200;background:rgba(7,15,27,.65);display:none;align-items:flex-start;justify-content:center;padding:40px 20px;overflow-y:auto}
 .modal.open{display:flex}
-.doc{background:#fff;width:min(780px,100%);padding:70px 76px;box-shadow:0 40px 100px rgba(0,0,0,.4);position:relative}
-.doc .lh{display:flex;align-items:center;gap:16px;padding-bottom:22px;border-bottom:2px solid var(--gold);margin-bottom:40px}
-.doc .lh svg{width:46px;height:54px}
-.doc .lh b{font-family:var(--serif);font-size:26px;font-weight:600;color:var(--navy);display:block}
-.doc .lh small{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.doc-wrap{position:relative;width:min(780px,100%);margin-top:52px}
+.doc-wrap:has(.roster){width:min(1180px,100%)}
+.doc{background:#fff;width:100%;padding:70px 76px;box-shadow:0 40px 100px rgba(0,0,0,.4);position:relative}
 .doc h2{font-family:var(--serif);text-align:center;font-weight:600;font-size:30px;letter-spacing:.04em;margin-bottom:34px;color:var(--navy)}
 .doc p{line-height:1.9;font-size:14.5px;margin-bottom:16px;font-family:Georgia,serif}
 .doc .sig{margin-top:60px;display:flex;justify-content:space-between;align-items:flex-end}
@@ -117,12 +115,6 @@ textarea{min-height:110px;resize:vertical}
 .doc-actions .pri{background:var(--gold);color:#111}
 .empty{color:var(--muted);text-align:center;padding:30px;font-size:13px}
 .mtab{display:none}
-@media print{
-body *{visibility:hidden}
-.doc,.doc *{visibility:visible}
-.doc{position:absolute;left:0;top:0;box-shadow:none;width:100%}
-.doc-actions{display:none}
-}
 .portal,.login,.modal{color:var(--ink)}
 .login-card h2,.welcome h2,.box h2,.p-top h1{letter-spacing:-.03em;font-weight:600}
 @media (max-width:1000px){
@@ -326,8 +318,6 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .doc-t{width:100%;border-collapse:collapse;margin:6px 0 10px;font-family:var(--sans)}
 .doc-t th{font-size:9.5px;letter-spacing:.14em;color:#777;border-bottom:1.5px solid var(--gold);padding:6px 4px;text-align:left}
 .doc-t td{font-size:12.5px;padding:8px 4px;border-bottom:1px solid #e5e5e5}
-.app-t th{width:34%;font-size:11.5px;letter-spacing:0;font-weight:600;color:#555;border-bottom:1px solid #e5e5e5;vertical-align:top;padding:8px 4px}
-.app-t td{white-space:pre-wrap;overflow-wrap:anywhere}
 .doc-t td:last-child{font-weight:700}
 .doc-foot{font-size:12px !important;color:#555}
 .unoff{font-family:var(--sans);font-size:10px !important;letter-spacing:.16em;font-weight:700;color:var(--gold-ink)}
@@ -621,28 +611,106 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .sch-seat{display:block;margin-top:4px;font-size:11.5px;color:var(--muted);font-weight:600}
 .sch-seat.full{color:#9B3B2A}
 .doc-actions select{width:auto;margin:0;padding:9px 12px;font-size:12px;border-radius:6px}
-.roster h2{font-size:17px;letter-spacing:.08em;margin:18px 0 10px}
-.roster-meta{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 14px;font-size:12px}
-.roster-meta div{display:flex;gap:6px}
-.roster-meta dt{color:#6E6E73;text-transform:uppercase;letter-spacing:.08em;font-size:10px;padding-top:2px}
-.roster-meta dd{margin:0;font-weight:600}
-.roster-t{border-collapse:collapse;width:100%;font-size:11px}
-.roster-t th,.roster-t td{border:1px solid #CFCFD4;padding:5px 6px;text-align:left;vertical-align:middle}
-.roster-t th{background:#F5F5F7;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
-.roster-t .rd{width:22px;min-width:22px;padding:3px 0;text-align:center}
-.roster-t th.rd{text-transform:none;letter-spacing:0;font-size:10px;line-height:1.15}
-.roster-t th.rd small{display:block;color:#6E6E73;font-weight:500}
-.roster-t td.num,.roster-t th.num{width:22px;text-align:right}
-.roster-t td.nm{font-weight:600;white-space:nowrap}
-.roster-t td.gd{min-width:150px}
-.roster-t tr{height:26px}
-.roster-t td{font-family:var(--sans)}
-.roster-sign{display:flex;gap:40px;margin:30px 0 10px;font-size:11px;color:#6E6E73}
-.roster-sign span{flex:1;border-top:1px solid #1D1D1F;padding-top:6px}
-.roster-sign span:last-child{flex:0 0 160px}
-.doc:has(.roster){width:min(1180px,100%);padding:48px 44px}
-.roster .lh{margin-bottom:22px}
+
+/* ---------- printed office forms (tuition statement, application, class roster): one letterhead ---------- */
+.doc:has(.fdoc){padding:52px 56px}
+.fdoc{font-family:var(--sans);color:#1D1D1F;font-variant-numeric:tabular-nums}
+.fd-h{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding-bottom:14px;border-bottom:1.5px solid #1D1D1F;position:relative;margin-bottom:5px}
+.fd-h::after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:1px;background:var(--gold)}
+.fd-brand{display:flex;align-items:center;gap:13px;min-width:0}
+.fd-brand svg{width:34px;height:48px;flex:none}
+.fd-brand small{display:block;font-size:8.5px;letter-spacing:.32em;text-transform:uppercase;color:var(--gold-ink);font-weight:600}
+.fd-brand b{display:block;font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:21px;color:#0A0A0B;margin:2px 0 3px;letter-spacing:0}
+.fd-brand span{display:block;font-size:9px;letter-spacing:.03em;line-height:1.45;color:#6E6E73}
+.fd-title{text-align:right;flex:none}
+.fd-title small{display:block;font-size:8.5px;letter-spacing:.28em;text-transform:uppercase;color:#86868B;font-weight:600}
+.fdoc .fd-title h2{font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:18px;letter-spacing:.13em;text-transform:uppercase;text-align:right;margin:5px 0 3px;color:#0A0A0B}
+.fd-title span{font-size:11px;color:#6E6E73}
+.fd-meta,.fd-sum{display:flex;flex-wrap:wrap;gap:1px;background:#DDD9CE;border:1px solid #DDD9CE;margin:22px 0}
+.fd-meta div,.fd-sum div{flex:1 1 130px;background:#fff;padding:8px 12px;min-width:0}
+.fd-meta dt,.fd-sum dt{font-size:8px;letter-spacing:.2em;text-transform:uppercase;color:#86868B;font-weight:600}
+.fd-meta dd,.fd-sum dd{margin:3px 0 0;font-size:12.5px;font-weight:600;overflow-wrap:anywhere}
+.fd-meta .hl,.fd-sum .hl{background:#FBF7EA}
+.fd-meta .hl dd,.fd-sum .hl dd{font-size:15px}
+.fd-sum{margin:-10px 0 24px auto;width:min(460px,100%)}
+.fd-sec{margin:0 0 16px}
+.fd-sec h3{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:9.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold-ink);font-weight:700;padding-bottom:6px;border-bottom:1px solid #D9D6CC;margin:0 0 8px;break-after:avoid}
+.fd-sec h3 span{letter-spacing:.02em;text-transform:none;color:#6E6E73;font-weight:500;font-size:11px}
+.fd-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin:0}
+.fd-grid div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px;padding:3px 0;border-bottom:1px dotted #DEDAD0;break-inside:avoid}
+.fd-grid dt{font-size:10.5px;color:#6E6E73}
+.fd-grid dd{margin:0;font-size:12px;font-weight:500;overflow-wrap:anywhere}
+.fd-t{width:100%;border-collapse:collapse;font-size:11.5px}
+.fd-t th{font-size:8.5px;letter-spacing:.16em;text-transform:uppercase;color:#6E6E73;font-weight:600;text-align:left;padding:6px 8px;border-bottom:1.5px solid #1D1D1F}
+.fd-t td,.fd-t tr:last-child td{padding:6px 8px;border-bottom:1px solid #ECEAE4}
+.fd-t .num{text-align:right;white-space:nowrap}
+.fd-t tbody tr:nth-child(even) td{background:#FAFAF7}
+.fd-t tbody tr:last-child td{border-bottom:1.5px solid #1D1D1F}
+.fd-t tfoot td,.fd-t tfoot tr:last-child td{border-bottom:0;font-weight:700;padding-top:8px}
+.fd-t tfoot tr:last-child td:first-child{font-weight:400;color:#6E6E73}
+.doc .fd-note{font-family:var(--sans);font-size:10.5px;line-height:1.6;color:#6E6E73;margin:6px 0 0}
+.fd-lines{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:22px}
+.fd-lines span{border-top:1px solid #1D1D1F;padding-top:5px;font-size:9.5px;color:#6E6E73}
+.fd-f{display:flex;justify-content:space-between;gap:20px;margin-top:20px;break-inside:avoid;padding-top:9px;border-top:1px solid var(--gold);font-size:9px;letter-spacing:.05em;color:#86868B}
+/* class roster and attendance register (US Letter landscape) */
+.doc:has(.roster){padding:40px}
+.roster .fd-meta{margin:16px 0 14px}
 .roster .tbl-wrap{overflow-x:auto;max-width:100%}
+.roster-t{border-collapse:separate;border-spacing:0;width:100%;font-size:10.5px;border-top:1px solid #C9C6BD;border-left:1px solid #C9C6BD}
+.roster-t th,.roster-t tr:last-child td,.roster-t td{border:0;border-right:1px solid #C9C6BD;border-bottom:1px solid #C9C6BD;padding:3px 5px;text-align:left;vertical-align:middle;height:29px}
+.roster-t thead th{background:#F3F1EA;font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:#4A4A4F;font-weight:600;height:auto;padding:5px 6px}
+.roster-t thead th.rd{letter-spacing:0;text-transform:none;font-size:10px;color:#1D1D1F;padding:3px 0;text-align:center;line-height:1.1}
+.roster-t th.rd small{display:block;font-size:8px;color:#86868B;font-weight:500}
+.roster-t .rd{width:20px;min-width:20px;padding:0}
+.roster-t .wk{box-shadow:inset 1.5px 0 #6E6E73}
+.roster-t .tot{width:22px;min-width:22px;background:#F6F4EE;text-align:center}
+.roster-t .rd+.tot{box-shadow:inset 1.5px 0 #6E6E73}
+.roster-t thead .tot{background:#ECE9E0}
+.roster-t .num{width:20px;text-align:right;color:#86868B}
+.roster-t tbody th{font-weight:600;white-space:nowrap;font-size:11px;text-transform:none;letter-spacing:0;color:#1D1D1F}
 .roster-t td:nth-child(4),.roster-t td:nth-child(5){white-space:nowrap}
-.doc .roster-t tr:last-child td{border:1px solid #CFCFD4}
-@media print{.doc:has(.roster){padding:0}.roster .tbl-wrap{overflow:visible}.roster-t .rd{width:19px;min-width:19px}.roster-t td.gd{min-width:120px}}
+.roster .fd-meta div{flex:1 1 0}
+.roster .fd-meta div:nth-child(2){flex:1.5 1 0}
+.roster .fd-meta div:nth-child(3){flex:2.6 1 0}
+.roster .fd-meta div:nth-child(4){flex:.8 1 0}
+.roster-t .c{text-align:center}
+.roster-t td.gd{min-width:118px;font-size:10px;line-height:1.25}
+.roster-t td.gd small{display:block;color:#6E6E73;font-size:9.5px}
+.roster-t tbody tr:nth-child(even)>*{background:#FBFAF6}
+.roster-t tbody tr:nth-child(even)>.tot{background:#F1EEE6}
+.roster-b{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-top:12px;break-inside:avoid}
+.doc .roster-key{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-family:var(--sans);font-size:10px;line-height:1.5;color:#4A4A4F;margin:0;max-width:48%}
+.roster-key b{font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:#6E6E73}
+.roster-key i{font-style:normal;font-weight:700;display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid #9A978E;margin-right:5px;font-size:9px}
+.roster-key .ns{flex-basis:100%;color:#6E6E73}
+.roster-sign{display:grid;grid-template-columns:2fr 1fr 2fr 1fr;gap:18px;flex:1;font-size:9.5px;color:#6E6E73}
+.roster-sign span{border-top:1px solid #1D1D1F;padding-top:5px;margin-top:30px}
+@media (max-width:700px){
+  .doc:has(.fdoc){padding:30px 20px}
+  .fd-h{flex-direction:column;align-items:flex-start}
+  .fd-title,.fdoc .fd-title h2{text-align:left}
+  .fd-grid{grid-template-columns:1fr}
+  .fd-grid div{grid-template-columns:120px minmax(0,1fr)}
+  .fd-lines,.roster-sign{grid-template-columns:1fr 1fr}
+  .roster-b,.fd-f{flex-direction:column;align-items:stretch;gap:8px}
+  .doc .roster-key{max-width:none}
+  .roster .fd-meta div,.roster .fd-meta div:nth-child(n){flex:1 1 120px}
+}
+/* printing a document: only the document, on as many pages as it needs */
+@media print{
+  @page{size:letter;margin:12mm}
+  html,body{background:#fff !important}
+  #docModal .cert{margin:0;zoom:.82;min-height:calc((11in - 24mm - 16px) / .82)}
+  body:has(#docModal.open)>*:not(#docModal){display:none !important}
+  #docModal.open{position:static;display:block;padding:0;background:none;overflow:visible}
+  #docModal .doc-wrap{width:auto;margin:0}
+  #docModal .doc{box-shadow:none;padding:0;position:static;background:#fff}
+  #docModal .doc-actions{display:none}
+  #docModal .tbl-wrap{overflow:visible}
+  #docModal thead{display:table-header-group}
+  #docModal tfoot{display:table-row-group}
+  #docModal tr,.fd-grid div{break-inside:avoid}
+  #docModal *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.sch-t td small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.sch-t .num{text-align:right}

@@ -96,7 +96,9 @@ async function buildDocPdf(c) {
       need(lead);
       let x = L;
       while (line.length && /^\s+$/.test(line[line.length - 1].w)) line.pop();
-      line.forEach(p => { page.drawText(p.w, { x, y, size, font: p.f, color: col }); x += p.f.widthOfTextAtSize(p.w, size) });
+      // one drawText per run of the same font, so a viewer that substitutes the font keeps its own word spacing
+      const runs = []; line.forEach(p => { const r = runs[runs.length - 1]; if (r && r.f === p.f) r.w += p.w; else runs.push({ ...p }) });
+      runs.forEach(p => { page.drawText(p.w, { x, y, size, font: p.f, color: col }); x += p.f.widthOfTextAtSize(p.w, size) });
       y -= lead; line = []; width = 0;
     };
     words.forEach(p => {
@@ -145,7 +147,7 @@ async function buildDocPdf(c) {
   // signature (left) and the seal (right) at the foot of the last page; a letter that runs a little long
   // pushes them down to the footer, and one that runs longer still carries them to a new page
   y = Math.min(SIG - 40, y - 8);
-  if (y < 168) { newPage(); y = SIG - 40 }
+  if (y < (c.unofficial ? 150 : 168)) { newPage(); y = SIG - 40 }   // the seal needs more room above the footer
   page.drawText('Sincerely,', { x: L, y, size: 11.5, font: F.serif, color: ink });
   const sigY = y - 34;
   page.drawText(c.signer, { x: L, y: sigY, size: 21, font: F.serifI, color: navy });

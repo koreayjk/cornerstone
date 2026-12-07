@@ -26,7 +26,7 @@ for (const lang of LANGS) {
 test('mobile tab bar shows every item for each role', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile', 'mobile only');
   await open(page, 'portal/', 'en');
-  for (const [role, n] of [['parent', 6], ['teacher', 6], ['admin', 8]]) {
+  for (const [role, n] of [['parent', 7], ['teacher', 6], ['admin', 8]]) {
     await page.evaluate(r => enter(r), role);
     await expect(page.locator('#mtab button')).toHaveCount(n);
   }

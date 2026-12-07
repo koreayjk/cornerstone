@@ -545,3 +545,74 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .cert-f{margin-top:38px;padding-top:12px;border-top:1px solid var(--gold);text-align:center}
 .cert-f p{margin:0;font-family:var(--sans) !important;font-size:9.5px !important;letter-spacing:.08em;line-height:1.8 !important;color:#86868B}
 @media (max-width:700px){.cert{margin:10px;padding:34px 18px 20px;min-height:0}.cert-b{padding-bottom:0}.cert-h b{font-size:22px}.cert h2{font-size:17px;letter-spacing:.12em}.cert-orn::before,.cert-orn::after{width:60px}.cert-meta{flex-direction:column;gap:4px}.cert .sig{flex-direction:column;align-items:flex-start;gap:20px}.cert .sig-l{min-width:0}.cert .seal{width:108px;height:108px;align-self:flex-end}}
+
+/* ---------- weekly timetable (schedule.js; parents' Schedule and the office's Schedules) ---------- */
+.tt{display:grid;grid-template-columns:54px 1fr;margin:18px 0 6px;--tt-h:560px}
+.tt-axis{position:relative;height:var(--tt-h);margin-top:30px}
+.tt-axis span{position:absolute;right:8px;transform:translateY(-50%);font-size:10.5px;color:var(--muted);white-space:nowrap}
+.tt-days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.tt-col h3{margin:0;height:30px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center;line-height:30px}
+.tt-col ul{position:relative;height:var(--tt-h);margin:0;padding:0;list-style:none;background:#FBFBFD;border-radius:8px}
+.tt-line{position:absolute;left:0;right:0;border-top:1px solid #ECECEF}
+.tt-b{position:absolute;left:3px;right:3px;overflow:hidden;padding:5px 7px;border-radius:6px;background:#1D1D1F;color:#F5F5F7;font-size:11px;line-height:1.3;border-left:3px solid var(--gold)}
+.tt-b b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-b small{display:block;color:#C7C7CC;font-size:10px}
+.tt-b em{display:block;font-style:normal;font-weight:700;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase}
+.tt-b.k-preview{left:38%;background:#EAF3EC;color:#1E4D2B;border:1.5px dashed #3C8A55;border-left-width:3px;z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.tt-b.k-preview small{color:#3F6B4B}
+.tt-b.k-clash{left:38%;background:repeating-linear-gradient(135deg,#FBE3DE 0 6px,#F6CFC7 6px 12px);color:#7A2416;border:1.5px solid #B4412D;border-left-width:3px;z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.tt-b.k-clash small{color:#8E3A2A}
+.tt-b.hit{background:#5A1F14;border-left-color:#E0715A;box-shadow:0 0 0 2px #B4412D}
+.tt-none{display:none}
+.tt-pick{display:none}
+.tt-untimed{font-size:12px;color:var(--muted);margin:4px 0 0}
+.sch-t td,.sch-t th{text-align:left}
+.sch-t td:nth-child(3){font-size:12.5px}
+.sch-kid{margin-bottom:18px}
+.sch-wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr);gap:18px;align-items:start}
+.sch-main .sub .sch-bad,.sch-bad{color:#9B3B2A;font-weight:600}
+.sch-diff{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin:10px 0 0}
+.sch-filter{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0 8px}
+.sch-filter input[type=search]{flex:1;min-width:150px;margin:0}
+.sch-filter .chk{margin:0;font-size:12.5px}
+.sch-list{list-style:none;margin:0;padding:0;max-height:640px;overflow:auto}
+.sch-c{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:11px 10px;border-bottom:1px solid var(--line);border-radius:6px}
+.sch-c:hover,.sch-c:focus-within{background:#FBFBFD}
+.sch-c b{display:block;font-weight:600;font-size:13.5px}
+.sch-c small{display:block;color:var(--muted);font-size:11.5px;margin:2px 0 4px}
+.sch-st{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600}
+.sch-st i{width:8px;height:8px;border-radius:50%;flex:none}
+.st-fits .sch-st{color:#2F6B40}.st-fits .sch-st i{background:#3C8A55}
+.st-on .sch-st{color:var(--ink)}.st-on .sch-st i{background:var(--gold)}
+.st-clash .sch-st{color:#9B3B2A}.st-clash .sch-st i{background:#B4412D}
+.st-notime .sch-st{color:var(--muted)}.st-notime .sch-st i{background:#C7C7CC}
+.sch-c.on{background:#FBF7EA}
+.sch-c .sbtn{flex:none}
+.lc-times{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:18px 0 4px}
+.lc-times legend{font-size:12px;font-weight:600;padding:0 4px}
+.lc-time{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.lc-time input[type=time]{width:auto;margin:0}
+.lc-time .lc-r{width:110px;margin:0}
+.lc-days{display:flex;gap:3px}
+.lc-days label{margin:0;cursor:pointer;text-transform:none;letter-spacing:0}
+.lc-days input{position:absolute;opacity:0;width:1px;height:1px}
+.lc-days span{display:block;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font-size:12px;font-weight:600;color:#3a3a40;background:#fff}
+.lc-days input:checked+span{background:var(--navy);border-color:var(--navy);color:#fff}
+.lc-days input:focus-visible+span{outline:2px solid var(--gold-ink);outline-offset:1px}
+@media (max-width:1100px){.sch-wrap{grid-template-columns:1fr}.sch-list{max-height:none}}
+/* phones: one list per day instead of the time grid */
+@media (max-width:700px){
+  .tt{display:block}.tt-axis{display:none}.tt-days{display:block}
+  .tt-pick{display:flex;gap:4px;background:#F0F0F3;border-radius:999px;padding:3px}
+  .tt-pick button{flex:1;border:0;background:none;border-radius:999px;padding:8px 0;font-size:12.5px;font-weight:600;color:#3a3a40}
+  .tt-pick button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .tt[data-day="1"] .tt-col:not([data-d="1"]),.tt[data-day="2"] .tt-col:not([data-d="2"]),.tt[data-day="3"] .tt-col:not([data-d="3"]),.tt[data-day="4"] .tt-col:not([data-d="4"]),.tt[data-day="5"] .tt-col:not([data-d="5"]){display:none}
+  .tt-col h3{display:none}
+  .tt-col ul{margin-top:12px}
+  .tt-col ul{height:auto;background:none;display:grid;gap:6px}
+  .tt-line{display:none}.tt-none{display:block;font-size:12px;color:var(--muted)}
+  .tt-b{position:static;height:auto !important;padding:8px 10px}
+  .tt-b.k-preview,.tt-b.k-clash{margin-left:18px}
+  .sch-c{flex-direction:column;align-items:flex-start}
+  .sch-t tr>*:nth-child(3){display:none}
+}

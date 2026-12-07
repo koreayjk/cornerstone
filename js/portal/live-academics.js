@@ -177,16 +177,23 @@ const LIVE_DIVS = ['lower', 'middle', 'upper'];
 function liveClassesView() {
   const list = LIVE.classes.map(c => {
     const n = LIVE.enroll.filter(e => e.class_id === c.id).length, tn = liveTeacherName(c);
-    return `<div class="acct"><div class="acct-m"><b>${esc(liveClassLabel(c))}</b>${c.homeroom ? ` <span class="tag gold">${esc(t('live.cls.homeroomTag'))}</span>` : ''}<small>${esc(t('live.cls.div.' + c.division))} · ${esc(tn || t('live.cls.noTeacher'))} · ${esc(t('live.cls.nStudents', { n }))}</small></div>
+    return `<div class="acct"><div class="acct-m"><b>${esc(liveClassLabel(c))}</b>${c.homeroom ? ` <span class="tag gold">${esc(t('live.cls.homeroomTag'))}</span>` : ''}<small>${esc(t('live.cls.div.' + c.division))} · ${esc(tn || t('live.cls.noTeacher'))} · ${esc(t('live.cls.nStudents', { n }))}</small><small>${esc(liveMeetings(c.id).length ? schWhen(liveMeetings(c.id)) : t('sch.noTime'))}</small></div>
 <div class="acct-a"><button class="sbtn" onclick="liveClsEdit('${c.id}')" aria-label="${esc(t('live.cls.editA', { name: c.name }))}">${esc(t('live.cls.edit'))}</button></div></div>`;
   }).join('');
   return (LIVE.clsForm ? liveClsFormBox() : `<div class="live-add"><button class="sbtn pri" onclick="liveClsNew()">${esc(t('live.cls.add'))}</button></div>`)
     + `<div class="box"><h2>${esc(t('title.classes'))}</h2><div class="sub">${esc(t('live.cls.sub', { n: LIVE.classes.length }))}</div>${list || `<div class="empty">${esc(t('live.cls.empty'))}</div>`}</div>`;
 }
-function liveClsNew() { LIVE.clsForm = { id: null, name: '', division: 'upper', period: '', homeroom: false, teacher_id: '', students: [] }; liveClsShow() }
+const LIVE_TIME0 = () => ({ days: [], start: '', end: '', room: '' });
+function liveClsNew() { LIVE.clsForm = { id: null, name: '', division: 'upper', period: '', homeroom: false, teacher_id: '', students: [], times: [LIVE_TIME0()] }; liveClsShow() }
+// a class's meetings as form rows: the days that share a start, end and room go on one row
+function liveClsTimes(id) {
+  const g = new Map();
+  liveMeetings(id).forEach(m => { const k = [m.start, m.end, m.room].join('|'); if (!g.has(k)) g.set(k, { days: [], start: m.start, end: m.end, room: m.room }); g.get(k).days.push(m.weekday) });
+  return g.size ? [...g.values()] : [LIVE_TIME0()];
+}
 function liveClsEdit(id) {
   const c = LIVE.classes.find(x => x.id === id); if (!c) return;
-  LIVE.clsForm = { id, name: c.name, division: c.division, period: c.period || '', homeroom: !!c.homeroom, teacher_id: c.teacher_id || '', students: LIVE.enroll.filter(e => e.class_id === id).map(e => e.student_id) };
+  LIVE.clsForm = { id, name: c.name, division: c.division, period: c.period || '', homeroom: !!c.homeroom, teacher_id: c.teacher_id || '', students: LIVE.enroll.filter(e => e.class_id === id).map(e => e.student_id), times: liveClsTimes(id) };
   liveClsShow();
 }
 function liveClsShow() { render(); const f = document.getElementById('lcName'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus() } }
@@ -198,17 +205,45 @@ function liveClsFormBox() {
 <label for="lcName">${esc(t('live.cls.name'))}</label><input id="lcName" value="${esc(f.name)}" maxlength="80" autocomplete="off" required>
 <div class="row2"><div><label for="lcDiv">${esc(t('live.cls.division'))}</label><select id="lcDiv">${LIVE_DIVS.map(d => `<option value="${d}"${d === f.division ? ' selected' : ''}>${esc(t('live.cls.div.' + d))}</option>`).join('')}</select></div>
 <div><label for="lcPeriod">${esc(t('live.cls.period'))}</label><input id="lcPeriod" type="number" inputmode="numeric" min="1" max="12" value="${esc(f.period)}"></div></div>
+<fieldset class="lc-times" id="lcTimes"><legend>${esc(t('sch.f.times'))}</legend><p class="hint">${esc(t('sch.f.timesHint'))}</p>
+${f.times.map((r, i) => `<div class="lc-time" data-i="${i}"><div class="lc-days" role="group" aria-label="${esc(t('sch.f.days', { n: i + 1 }))}">${SCH_DAYS.map(d => `<label><input type="checkbox" value="${d}"${r.days.includes(d) ? ' checked' : ''}><span>${esc(schDay(d))}</span></label>`).join('')}</div>
+<label class="sr" for="lcS${i}">${esc(t('sch.f.start'))}</label><input id="lcS${i}" class="lc-s" type="time" step="300" value="${esc(r.start)}" aria-label="${esc(t('sch.f.start'))}">
+<span aria-hidden="true">–</span><label class="sr" for="lcE${i}">${esc(t('sch.f.end'))}</label><input id="lcE${i}" class="lc-e" type="time" step="300" value="${esc(r.end)}" aria-label="${esc(t('sch.f.end'))}">
+<label class="sr" for="lcR${i}">${esc(t('sch.f.room'))}</label><input id="lcR${i}" class="lc-r" maxlength="40" placeholder="${esc(t('sch.f.room'))}" value="${esc(r.room)}">
+<button type="button" class="sbtn" onclick="liveClsTimeDel(${i})" aria-label="${esc(t('sch.f.removeA', { n: i + 1 }))}">×</button></div>`).join('')}
+<button type="button" class="sbtn" onclick="liveClsTimeAdd()">${esc(t('sch.f.add'))}</button></fieldset>
 <label class="chk lc-hr"><input type="checkbox" id="lcHomeroom"${f.homeroom ? ' checked' : ''}><span>${esc(t('live.cls.homeroom'))}</span></label><p class="hint">${esc(t('live.cls.homeroomHint'))}</p>
 <label for="lcTeacher">${esc(t('live.cls.teacher'))}</label><select id="lcTeacher"><option value="">${esc(t('live.cls.noTeacher'))}</option>${staff.map(a => `<option value="${a.id}"${a.id === f.teacher_id ? ' selected' : ''}>${esc(a.full_name)} · ${esc(t('role.' + a.role))}</option>`).join('')}</select>
 <fieldset class="invkids" id="lcKids"><legend>${esc(t('live.cls.students'))}</legend>${pool.map(s => `<label class="chk"><input type="checkbox" value="${s.id}"${f.students.includes(s.id) ? ' checked' : ''}><span>${esc(liveStuName(s))} · ${esc(liveGrade(s.grade))}</span></label>`).join('') || `<p class="hint">${esc(t('live.acct.noStudents'))}</p>`}</fieldset>
 <p class="hint si-msg" id="lcMsg" role="status" aria-live="polite"></p>
 <div class="si-row"><button class="sbtn pri" type="submit">${esc(t('live.save'))}</button><button class="sbtn" type="button" onclick="liveClsCancel()">${esc(t('live.cancel'))}</button>${f.id ? `<button class="sbtn" type="button" onclick="liveClsDelete()">${esc(t('live.cls.delete'))}</button>` : ''}</div></form>`;
 }
+// keep what was typed when the form is drawn again (adding or removing a time row)
+function liveClsGrab() {
+  const f = LIVE.clsForm, v = id => document.getElementById(id).value;
+  Object.assign(f, { name: v('lcName'), division: v('lcDiv'), period: v('lcPeriod'), homeroom: document.getElementById('lcHomeroom').checked, teacher_id: v('lcTeacher'),
+    students: [...document.querySelectorAll('#lcKids input:checked')].map(i => i.value), times: liveClsReadTimes() });
+}
+const liveClsReadTimes = () => [...document.querySelectorAll('#lcTimes .lc-time')].map(r => ({
+  days: [...r.querySelectorAll('.lc-days input:checked')].map(i => +i.value), start: r.querySelector('.lc-s').value, end: r.querySelector('.lc-e').value, room: r.querySelector('.lc-r').value.trim() }));
+function liveClsTimeAdd() { liveClsGrab(); LIVE.clsForm.times.push(LIVE_TIME0()); render(); const r = document.querySelectorAll('#lcTimes .lc-days input'); if (r.length) r[r.length - 5].focus() }
+function liveClsTimeDel(i) { liveClsGrab(); const f = LIVE.clsForm; f.times.splice(i, 1); if (!f.times.length) f.times.push(LIVE_TIME0()); render() }
 function liveClsSave(ev) {
   ev.preventDefault();
   const v = id => document.getElementById(id).value.trim(), f = LIVE.clsForm;
   const row = { name: v('lcName'), division: v('lcDiv'), period: v('lcPeriod') ? Number(v('lcPeriod')) : null, homeroom: document.getElementById('lcHomeroom').checked, teacher_id: v('lcTeacher') || null };
-  if (!row.name) { const m = document.getElementById('lcMsg'); m.textContent = t('live.cls.needName'); m.classList.add('bad'); return }
+  const bad = k => { const m = document.getElementById('lcMsg'); m.textContent = t(k); m.classList.add('bad') };
+  if (!row.name) return bad('live.cls.needName');
+  // class times: rows left blank are ignored; a row needs days, a start and a later end
+  const times = liveClsReadTimes().filter(r => r.days.length || r.start || r.end || r.room);
+  if (times.some(r => !r.days.length || !r.start || !r.end)) return bad('sch.f.incomplete');
+  if (times.some(r => r.end <= r.start)) return bad('sch.f.order');
+  const meets = times.flatMap(r => r.days.map(weekday => ({ weekday, start: r.start, end: r.end, room: r.room })));
+  if (meets.some((m, i) => meets.some((n, j) => j > i && schOverlap(m, n)))) return bad('sch.f.self');
+  // the teacher can't be in two classes at once
+  const busy = row.teacher_id ? LIVE.classes.filter(c => c.id !== f.id && c.teacher_id === row.teacher_id)
+    .filter(c => schClashes({ id: f.id, meetings: meets }, [liveSchClass(c)]).length) : [];
+  if (busy.length && !confirm(t('sch.f.teacherBusy', { names: busy.map(c => c.name).join(', ') }))) return;
   const want = [...document.querySelectorAll('#lcKids input:checked')].map(i => i.value);
   const id = f.id || crypto.randomUUID(), had = f.id ? LIVE.enroll.filter(e => e.class_id === id).map(e => e.student_id) : [];
   const add = want.filter(s => !had.includes(s)), drop = had.filter(s => !want.includes(s));
@@ -218,7 +253,12 @@ function liveClsSave(ev) {
     if (error) return toast(t('live.saveFailed'));
     if (add.length) { const r = await sb.from('enrollments').insert(add.map(student_id => ({ student_id, class_id: id }))); if (r.error) return toast(t('live.saveFailed')) }
     if (drop.length) { const r = await sb.from('enrollments').delete().eq('class_id', id).in('student_id', drop); if (r.error) return toast(t('live.saveFailed')) }
-    LIVE.clsForm = null; await liveLoadSchool(); render(); toast(t('live.cls.saved', { name: row.name }));
+    const old = LIVE.meet.filter(m => m.class_id === id).map(m => m.id), now = meets.map(m => ({ class_id: id, weekday: m.weekday, starts_at: m.start, ends_at: m.end, room: m.room || null }));
+    if (JSON.stringify(liveMeetings(id)) !== JSON.stringify(meets.map(m => ({ ...m, room: m.room || '' })))) {
+      if (old.length) { const r = await sb.from('class_meetings').delete().eq('class_id', id); if (r.error) return toast(t('live.saveFailed')) }
+      if (now.length) { const r = await sb.from('class_meetings').insert(now); if (r.error) return toast(t('live.saveFailed')) }
+    }
+    LIVE.clsForm = null; await Promise.all([liveLoadSchool(), liveLoadMeetings()]); render(); toast(t('live.cls.saved', { name: row.name }));
   });
 }
 function liveClsDelete() {

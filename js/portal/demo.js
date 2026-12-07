@@ -184,6 +184,7 @@ check: '<path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 5-5"/>',
 roster: '<path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/>',
 money: '<path d="M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v.01M18 15v.01"/>',
 up: '<path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/>',
+clock: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"/>',
 users: '<path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-5-6.7"/>'
 };
 const ic = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ICON[k]}</svg>`;
@@ -209,7 +210,7 @@ function navItems() {
 if (S.role === 'live') return liveNav();
 if (S.role === 'parent') {
 const ua = parentAnns().filter(a => !a.read).length, um = S.threads.filter(x => x.unreadP).length, rd = S.requests.filter(r => r.status === 2 && !r.dl).length;
-return [['home', 'home', 'home'], ['ann', 'announcements', 'ann', ua], ['msg', 'messages', 'msg', um], ['acad', 'academics', 'acad'], ['doc', 'documents', 'doc', rd], ['cal', 'calendar', 'cal']];
+return [['home', 'home', 'home'], ['ann', 'announcements', 'ann', ua], ['msg', 'messages', 'msg', um], ['acad', 'academics', 'acad'], ['sched', 'schedule', 'clock'], ['doc', 'documents', 'doc', rd], ['cal', 'calendar', 'cal']];
 }
 const um = myThreads().filter(x => x.unreadT).length;
 if (S.role === 'teacher') return [['home', 'dashboard', 'home'], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['acad', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['cal', 'calendar', 'cal']];
@@ -255,10 +256,10 @@ function render() {
 if (!S.role) return;
 renderMe(); renderNav();
 const titles = {
-  parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', doc: 'documents', cal: 'calendar' },
+  parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', sched: 'schedule', doc: 'documents', cal: 'calendar' },
   teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', cal: 'calendar' },
   admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', cal: 'calendar' },
-  live: S.role === 'live' ? (liveIsStaff() ? { ann: 'postNotice', msg: 'messages', gb: 'gradebook', att: 'attendance', hr: 'homeroom', cal: 'calendar', ...(liveIsAdmin() ? { doc: 'requests', fin: 'tuition', settings: 'settings', roster: 'students', classes: 'classes', accts: 'accounts' } : {}) } : { ann: 'announcements', msg: 'messages', i20: 'i20', acad: 'academics', doc: 'documents', fin: 'tuition', cal: 'calendar' }) : {} }[S.role];
+  live: S.role === 'live' ? (liveIsStaff() ? { ann: 'postNotice', msg: 'messages', gb: 'gradebook', att: 'attendance', hr: 'homeroom', cal: 'calendar', ...(liveIsAdmin() ? { doc: 'requests', fin: 'tuition', settings: 'settings', roster: 'students', classes: 'classes', sched: 'schedules', accts: 'accounts' } : {}) } : { ann: 'announcements', msg: 'messages', i20: 'i20', acad: 'academics', sched: 'schedule', doc: 'documents', fin: 'tuition', cal: 'calendar' }) : {} }[S.role];
 if (!titles[S.view]) S.view = S.role === 'live' ? 'cal' : 'home';
 document.getElementById('ptitle').textContent = t('title.' + titles[S.view]);
 const V = { parent: P, teacher: T, admin: A, live: LV }[S.role];
@@ -426,6 +427,7 @@ ${track(r)}<small>${esc(statusTxt(r))}</small>${r.status === 3 ? `<p class="reas
 <div>${r.status === 2 ? `<button class="sbtn gold" onclick="openDoc(${r.id})">${esc(t('doc.download'))}</button>` : `<span class="tag${r.status === 3 ? ' urgent' : ''}">${esc(statusTxt(r))}</span>`}</div></div>`).join('') || `<div class="empty">${esc(t('doc.emptyMine'))}</div>`}
 </div></div>`;
 },
+sched: () => schDemoView(),
 cal: calView
 };
 function submitReq() {

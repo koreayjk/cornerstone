@@ -555,6 +555,37 @@ do $$ begin
 end $$;
 reset role;
 
+-- ======================================================== schedules: meeting times and a grade's common schedule
+insert into public.class_meetings (class_id, weekday, starts_at, ends_at, room) values
+  ('c0000000-0000-4000-8000-000000000001', 1, '09:00', '09:50', '201'),
+  ('c0000000-0000-4000-8000-000000000002', 2, '08:00', '11:30', '104');
+insert into public.grade_classes (grade, class_id) values (10, 'c0000000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claims', json_build_object('sub', '22222222-2222-4222-8222-222222222222')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.class_meetings) = 1, 'park: sees only Daniel''s class times';
+  assert not exists (select 1 from public.grade_classes), 'park: grade schedules are office only';
+  assert tst.err($q$insert into public.class_meetings (class_id, weekday, starts_at, ends_at) values ('c0000000-0000-4000-8000-000000000001', 3, '10:00', '10:50')$q$) = '42501', 'park: cannot add class times';
+  assert tst.err($q$insert into public.enrollments (student_id, class_id) values ('a0000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000002')$q$) = '42501', 'park: cannot change Daniel''s schedule';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '33333333-3333-4333-8333-333333333333')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert (select count(*) from public.class_meetings) = 2, 'teacher: reads class times';
+  assert tst.n($q$update public.class_meetings set room = 'X'$q$) = 0, 'teacher: cannot change class times';
+  assert tst.err($q$insert into public.grade_classes (grade, class_id) values (4, 'c0000000-0000-4000-8000-000000000002')$q$) = '42501', 'teacher: cannot set a grade schedule';
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', '55555555-5555-4555-8555-555555555555')::text, true) as _ \gset
+set local role authenticated;
+do $$ begin
+  assert tst.err($q$insert into public.grade_classes (grade, class_id) values (4, 'c0000000-0000-4000-8000-000000000002')$q$) = 'ok', 'office: sets a grade schedule';
+  assert tst.err($q$insert into public.class_meetings (class_id, weekday, starts_at, ends_at) values ('c0000000-0000-4000-8000-000000000001', 3, '10:00', '09:00')$q$) = '23514', 'a class ends after it starts';
+  assert tst.n($q$delete from public.class_meetings where weekday = 1$q$) = 1, 'office: removes a class time';
+end $$;
+reset role;
+
 -- every public table has RLS on
 do $$ begin
   assert not exists (select 1 from pg_tables where schemaname = 'public' and not rowsecurity), 'every public table has RLS enabled';

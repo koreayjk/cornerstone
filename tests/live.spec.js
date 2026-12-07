@@ -919,3 +919,119 @@ test('office staff who teach see their own classes first and mark a homeroom cla
   await expect(page.locator(info.project.name === 'desktop' ? '#pnav' : '#mtab')).toContainText('우리 반');
   expect(problems).toEqual([]);
 });
+
+// class schedules: class times, a grade's common schedule, a student's own schedule, a parent's week
+const MEET = (id, class_id, days, s, e, room = null) => days.map(weekday => ({ id: `${id}-${weekday}`, class_id, weekday, starts_at: s + ':00', ends_at: e + ':00', room }));
+const SCH_TABLES = () => ({
+  students: [KID, { ...KID, id: 's-2', first_name: 'Sample', last_name: 'Child' }, { ...KID, id: 's-3', first_name: 'Other', last_name: 'Grade', grade: 9 }],
+  classes: [
+    { id: 'c-eng', name: 'English II', division: 'upper', period: 1, teacher_id: 'u-teacher', teacher: { full_name: 'Mrs. Demo Teacher' } },
+    { id: 'c-alg', name: 'Algebra II', division: 'upper', period: 2, teacher_id: null, teacher: null },
+    { id: 'c-art', name: 'Art', division: 'upper', period: null, teacher_id: null, teacher: null },
+    { id: 'c-k', name: 'Kinder Reading', division: 'lower', period: null, teacher_id: null, teacher: null }],
+  enrollments: [{ student_id: 's-2', class_id: 'c-art' }],
+  class_meetings: [...MEET('m-eng', 'c-eng', [1, 2, 3, 4, 5], '08:30', '09:20', '201'), ...MEET('m-alg', 'c-alg', [1, 2, 3, 4, 5], '09:25', '10:15'), ...MEET('m-art', 'c-art', [1], '08:40', '09:10', 'Studio')],
+  grade_classes: [], grades: [], attendance: []
+});
+test('the office builds a grade schedule, sees overlaps and adjusts one student', async ({ page }, info) => {
+  const accounts = [{ id: 'u-teacher', role: 'teacher', full_name: 'Mrs. Demo Teacher', email: 'teacher@example.com', lang: 'en', invited_at: '2026-12-01T00:00:00Z', last_sign_in_at: null, students: [] }];
+  const tables = SCH_TABLES();
+  const writes = await mockSupabase(page, { accounts, tables });
+  page.on('dialog', d => d.accept());
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('sched'));
+  await expect(page.locator('#ptitle')).toHaveText('Class schedules');
+  await page.selectOption('#schGrade', '10');
+  const row = name => page.locator('.sch-c', { hasText: name });
+  await expect(row('English II')).toContainText('Fits — no overlap');
+  await expect(page.locator('.sch-c', { hasText: 'Kinder Reading' })).toHaveCount(0);   // another division
+  await row('English II').getByRole('button', { name: 'Add English II' }).click();
+  await row('Algebra II').getByRole('button', { name: 'Add Algebra II' }).click();
+  await expect(row('Art')).toContainText('Overlaps English II (Mon');
+  await expect(row('Art')).toHaveClass(/st-clash/);
+  // pointing at a class previews it on the week (beside the list on wide screens)
+  if (info.project.name === 'desktop') {
+    await row('Art').hover();
+    await expect(page.locator('#schGrid .tt-b.k-clash')).toHaveCount(1);
+    await expect(page.locator('#schGrid .tt-b.k-clash')).toContainText('Art');
+    await row('Algebra II').hover();
+    await expect(page.locator('#schGrid .tt-b.k-clash')).toHaveCount(0);
+  }
+  await expect(page.locator('#schGrid .tt-b')).toHaveCount(10);
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.getByRole('button', { name: 'Save and apply (2)' }).click();
+  await expect(page.locator('#toast')).toContainText('Skipped for a time overlap — Sample Child: English II × Art');
+  expect(writes.find(w => w.table === 'grade_classes' && w.m === 'POST').body).toEqual([{ grade: 10, class_id: 'c-eng' }, { grade: 10, class_id: 'c-alg' }]);
+  const enr = writes.find(w => w.table === 'enrollments' && w.m === 'POST').body;
+  expect(enr).toEqual(expect.arrayContaining([{ student_id: 's-1', class_id: 'c-eng' }, { student_id: 's-1', class_id: 'c-alg' }, { student_id: 's-2', class_id: 'c-alg' }]));
+  expect(enr).toHaveLength(3);                                          // not Sample (overlap) and not grade 9
+  // one student: their differences from the grade, and a change saved straight away
+  await page.getByRole('button', { name: 'Student schedules' }).click();
+  await page.selectOption('#schStu', 's-2');
+  await expect(page.locator('.sch-diff')).toContainText('Added for this student: Art');
+  await expect(page.locator('.sch-diff')).toContainText('Not taking from the grade schedule: English II');
+  await row('Art').getByRole('button', { name: 'Remove Art' }).click();
+  await expect(page.locator('#toast')).toContainText('Art removed for Sample Child');
+  expect(writes.some(w => w.table === 'enrollments' && w.m === 'DELETE')).toBe(true);
+  await page.getByRole('button', { name: 'Add the grade\'s classes (1)' }).click();
+  await expect(page.locator('#toast')).toContainText('Classes added: 1.');
+  await expect(page.locator('#schGrid .tt-b')).toHaveCount(10);
+  problems.push(...await layoutIssues(page, '#portal'));
+  expect(problems).toEqual([]);
+});
+
+test('the office sets a class’s days and times', async ({ page }, info) => {
+  const accounts = [{ id: 'u-teacher', role: 'teacher', full_name: 'Mrs. Demo Teacher', email: 'teacher@example.com', lang: 'en', invited_at: '2026-12-01T00:00:00Z', last_sign_in_at: null, students: [] }];
+  const tables = SCH_TABLES();
+  const writes = await mockSupabase(page, { accounts, tables });
+  const asked = []; page.on('dialog', d => { asked.push(d.message()); d.accept() });
+  const problems = await open(page, 'portal/', 'en');
+  await signIn(page);
+  await page.evaluate(() => go('classes'));
+  await expect(page.locator('.acct', { hasText: 'English II' })).toContainText('Mon, Tue, Wed, Thu, Fri 8:30');
+  await page.getByRole('button', { name: 'Add class' }).click();
+  await page.fill('#lcName', 'Choir');
+  await page.selectOption('#lcTeacher', 'u-teacher');
+  const r0 = page.locator('#lcTimes .lc-time').first();
+  await r0.locator('label', { hasText: 'Tue' }).click();
+  await r0.locator('label', { hasText: 'Thu' }).click();
+  await page.fill('#lcS0', '14:00'); await page.fill('#lcE0', '13:00');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#lcMsg')).toHaveText('A class time must end after it starts.');
+  await page.fill('#lcE0', '14:50'); await page.fill('#lcR0', 'Music');
+  // a second time on Monday, overlapping the teacher's English II
+  await page.getByRole('button', { name: 'Add another time' }).click();
+  await expect(page.locator('#lcS0')).toHaveValue('14:00');               // kept while the form redraws
+  await page.locator('#lcTimes .lc-time').nth(1).locator('label', { hasText: 'Mon' }).click();
+  await page.fill('#lcS1', '09:00'); await page.fill('#lcE1', '09:40');
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('.acct', { hasText: 'Choir' })).toBeVisible();
+  expect(asked.join(' ')).toContain('already has English II');
+  const meets = writes.find(w => w.table === 'class_meetings' && w.m === 'POST').body;
+  expect(meets).toEqual([
+    expect.objectContaining({ weekday: 2, starts_at: '14:00', ends_at: '14:50', room: 'Music' }), expect.objectContaining({ weekday: 4, starts_at: '14:00', room: 'Music' }),
+    expect.objectContaining({ weekday: 1, starts_at: '09:00', ends_at: '09:40', room: null })]);
+  expect(problems).toEqual([]);
+});
+
+test('a parent sees each child’s weekly schedule', async ({ page }, info) => {
+  const tables = SCH_TABLES();
+  tables.students = [KID]; tables.enrollments = [{ student_id: 's-1', class_id: 'c-eng' }, { student_id: 's-1', class_id: 'c-alg' }];
+  await mockSupabase(page, { role: 'parent', tables });
+  const problems = await open(page, 'portal/', 'ko');
+  await signIn(page, 'lee.family@example.com');
+  await page.evaluate(() => go('sched'));
+  await expect(page.locator('#ptitle')).toHaveText('수업 시간표');
+  await expect(page.locator('.tt-b')).toHaveCount(10);
+  await expect(page.locator('.sch-t tr', { hasText: 'English II' })).toContainText('Mrs. Demo Teacher');
+  await expect(page.locator('.sch-t tr', { hasText: 'English II' })).toContainText('201');
+  await expect(page.locator('.tt-b.k-clash')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /추가|빼기/ })).toHaveCount(0);   // read only
+  problems.push(...await layoutIssues(page, '#portal'));
+  if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
+  expect(problems).toEqual([]);
+});

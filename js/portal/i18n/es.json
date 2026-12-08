@@ -850,6 +850,7 @@
   "hr.details": "Detalles",
   "hr.hide": "Ocultar",
   "hr.note": "Cada maestro registra las calificaciones de su clase. Las notas de salud y de recogida quedan en la oficina.",
+  "hr.demoMsg": "En la demostración solo está preparada la conversación con la familia Kim. Los maestros que inician sesión pueden escribir a todos los padres.",
   "nav.schedule": "Horario",
   "tab.schedule": "Horario",
   "title.schedule": "Horario de clases",

@@ -213,7 +213,7 @@ const ua = parentAnns().filter(a => !a.read).length, um = S.threads.filter(x => 
 return [['home', 'home', 'home'], ['ann', 'announcements', 'ann', ua], ['msg', 'messages', 'msg', um], ['acad', 'academics', 'acad'], ['sched', 'schedule', 'clock'], ['doc', 'documents', 'doc', rd], ['cal', 'calendar', 'cal']];
 }
 const um = myThreads().filter(x => x.unreadT).length;
-if (S.role === 'teacher') return [['home', 'dashboard', 'home'], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['acad', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['sched', 'mySchedule', 'clock'], ['cal', 'calendar', 'cal']];
+if (S.role === 'teacher') return [['home', 'dashboard', 'home'], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['hr', 'homeroom', 'roster'], ['acad', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['sched', 'mySchedule', 'clock'], ['cal', 'calendar', 'cal']];
 const pend = S.requests.filter(r => r.status < 2).length;
 const inv = S.accounts.filter(a => a.status === 'invited').length;
 const late = typeof account === 'function' ? S.fin.students.map(account).filter(x => x.status === 'overdue').length : 0;
@@ -257,7 +257,7 @@ if (!S.role) return;
 renderMe(); renderNav();
 const titles = {
   parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', sched: 'schedule', doc: 'documents', cal: 'calendar' },
-  teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', sched: 'mySchedule', cal: 'calendar' },
+  teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', hr: 'homeroom', acad: 'gradebook', att: 'attendance', sched: 'mySchedule', cal: 'calendar' },
   admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', classes: 'classes', sched: 'schedules', gb: 'gradebook', att: 'attendance', cal: 'calendar' },
   live: S.role === 'live' ? (liveIsStaff() ? { ann: 'postNotice', msg: 'messages', gb: 'gradebook', att: 'attendance', hr: 'homeroom', sched: 'mySchedule', cal: 'calendar', ...(liveIsAdmin() ? { doc: 'requests', fin: 'tuition', settings: 'settings', roster: 'students', classes: 'classes', sched: 'schedules', accts: 'accounts' } : {}) } : { ann: 'announcements', msg: 'messages', i20: 'i20', acad: 'academics', sched: 'schedule', doc: 'documents', fin: 'tuition', cal: 'calendar' }) : {} }[S.role];
 if (!titles[S.view]) S.view = S.role === 'live' ? 'cal' : 'home';

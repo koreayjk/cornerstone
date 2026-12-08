@@ -101,6 +101,7 @@ const SCH_DEMO = {
 };
 // Mrs. Taylor (the demo teacher): English II (Honors) is period 2, the class in her gradebook
 const SCH_TEACHER_DEMO = [
+  ['Homeroom 10', 'Grade 10', schM([1, 2, 3, 4, 5], '08:00', '08:25', '201'), 3],
   ['English I', 'Grade 9', schM([1, 2, 3, 4, 5], '08:30', '09:20', '201'), 14],
   ['English II (Honors)', 'Grade 10', schM([1, 2, 3, 4, 5], '09:25', '10:15', '201'), 5],
   ['English III', 'Grade 11', schM([1, 2, 3, 4, 5], '10:20', '11:10', '201'), 12],

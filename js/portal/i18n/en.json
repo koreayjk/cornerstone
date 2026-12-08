@@ -850,6 +850,7 @@
   "hr.details": "Details",
   "hr.hide": "Hide",
   "hr.note": "Grades are entered by each class's teacher. Health and pick-up notes stay with the office.",
+  "hr.demoMsg": "In the demo only the Kim family's conversation is set up. Signed-in teachers can write to every parent.",
   "nav.schedule": "Schedule",
   "tab.schedule": "Schedule",
   "title.schedule": "Class schedule",

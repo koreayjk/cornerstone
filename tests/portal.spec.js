@@ -3,7 +3,7 @@ const { test, expect } = require('./fixtures');
 const fs = require('fs');
 const { LANGS, open, layoutIssues, axe } = require('./helpers');
 
-const VIEWS = { parent: ['home', 'ann', 'msg', 'acad', 'sched', 'doc', 'cal'], teacher: ['home', 'ann', 'msg', 'acad', 'att', 'sched', 'cal'], admin: ['home', 'doc', 'students', 'classes', 'sched', 'gb', 'att', 'fin', 'settings', 'people', 'ann', 'msg', 'cal'] };
+const VIEWS = { parent: ['home', 'ann', 'msg', 'acad', 'sched', 'doc', 'cal'], teacher: ['home', 'ann', 'msg', 'hr', 'acad', 'att', 'sched', 'cal'], admin: ['home', 'doc', 'students', 'classes', 'sched', 'gb', 'att', 'fin', 'settings', 'people', 'ann', 'msg', 'cal'] };
 
 for (const lang of LANGS) {
   test(`portal [${lang}]: every role, view and child renders cleanly`, async ({ page }, info) => {
@@ -26,7 +26,7 @@ for (const lang of LANGS) {
 test('mobile tab bar shows every item for each role', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile', 'mobile only');
   await open(page, 'portal/', 'en');
-  for (const [role, n] of [['parent', 7], ['teacher', 7], ['admin', 12]]) {
+  for (const [role, n] of [['parent', 7], ['teacher', 8], ['admin', 12]]) {
     await page.evaluate(r => enter(r), role);
     await expect(page.locator('#mtab button')).toHaveCount(n);
   }
@@ -414,4 +414,20 @@ test('demo office: classes, schedules, gradebook and attendance work without sig
   await page.locator('.attrow', { hasText: 'Grace Kim' }).getByText('Absent').click();
   await page.getByRole('button', { name: 'Save attendance' }).click();
   await expect(page.locator('#pbody .tag.green')).toBeVisible();
+});
+
+test('demo teacher: My homeroom with averages, attendance and parents', async ({ page }) => {
+  await open(page, 'portal/', 'en');
+  await page.evaluate(() => { enter('teacher'); go('hr') });
+  await expect(page.locator('#ptitle')).toHaveText('My homeroom');
+  await expect(page.locator('.hr-t tbody > tr')).toHaveCount(3);
+  const grace = page.locator('.hr-t tr', { hasText: 'Grace Kim' });
+  await expect(grace.locator('.hr-avg li')).toHaveCount(6);
+  await grace.getByRole('button', { name: /Details/ }).click();
+  await expect(page.locator('.hr-detail h2')).toHaveText('Grace Kim');
+  await grace.getByRole('button', { name: /Message/ }).click();
+  await expect(page.locator('#ptitle')).toHaveText('Messages');
+  await page.evaluate(() => go('hr'));
+  await page.locator('.hr-t tr', { hasText: 'Daniel Park' }).getByRole('button', { name: /Message/ }).click();
+  await expect(page.locator('.toast, #toast').first()).toContainText('Kim family');
 });

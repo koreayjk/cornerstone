@@ -845,6 +845,7 @@
   "hr.details": "详情",
   "hr.hide": "收起",
   "hr.note": "成绩由各科老师录入。健康和接送信息仅办公室可见。",
+  "hr.demoMsg": "演示中只设置了与 Kim 家的对话。登录后的老师可以给每位家长发消息。",
   "nav.schedule": "课程表",
   "tab.schedule": "课表",
   "title.schedule": "课程表",

@@ -130,6 +130,8 @@ function demoOfficeTables() {
       attendance.push({ id: `a-${s.id}-${iso}`, student_id: s.id, date: iso, status, recorded_by: 't-taylor' });
     });
   }
+  // Daniel is late often enough to be on the homeroom's watch list (5 tardies this semester)
+  attendance.filter(r => r.student_id === 'S107' && r.date >= liveSemStart()).slice(0, 5).forEach(r => { r.status = 'tardy' });
   return { classes, enrollments, class_meetings, grade_classes, grades, attendance, students: [] };
 }
 
@@ -146,10 +148,12 @@ function demoOfficeSync() {
   if (!D.tables) {
     D.tables = demoOfficeTables();
     LIVE.sb = demoSb(D.tables);
-    LIVE.user = { id: DEMO_OFFICE_ID, demo: true };
-    LIVE.profile = { full_name: t('me.adminName'), role: 'admin', lang: I18N.lang };
     LIVE.sch.grade = 10;   // open Schedules on the grade with the most to show
   }
+  // the office, or Mrs. Taylor (the demo teacher), whose Homeroom 10 is Grace, Daniel and Hannah
+  const teacher = S.role === 'teacher';
+  LIVE.user = { id: teacher ? 't-taylor' : DEMO_OFFICE_ID, demo: true };
+  LIVE.profile = { full_name: teacher ? t('me.teacherName') : t('me.adminName'), role: teacher ? 'teacher' : 'admin', lang: I18N.lang };
   const T = D.tables;
   T.students = demoStudents();
   const parents = new Map();
@@ -158,6 +162,8 @@ function demoOfficeSync() {
     parents.get(g.name).students.push(s.id);
   }));
   LIVE.accts = [...DEMO_STAFF.map(([id, full_name]) => ({ id, role: 'teacher', full_name })), { id: DEMO_OFFICE_ID, role: 'admin', full_name: t('me.adminName') }, ...parents.values()];
+  // whom the homeroom teacher can message: each student's parents
+  LIVE.contacts = [...parents.values()].flatMap(p => p.students.map(student_id => ({ student_id, person_id: p.id, person_name: p.full_name })));
   LIVE.records = Object.fromEntries(S.fin.students.map(s => [s.id, { phone: (s.guardians[0] || {}).phone || '', withdrawn: !!s.withdrawn }]));
   // the same rows liveLoadSchool() and liveLoadMeetings() read after a save
   const sel = (k, cmp) => T[k].map(r => ({ ...r })).sort(cmp || (() => 0));
@@ -171,6 +177,16 @@ function demoOfficeSync() {
 }
 // each view syncs first, so students added or withdrawn on the Students page show up here
 const demoOffice = view => () => { demoOfficeSync(); return view() };
+T.hr = demoOffice(liveHrView);
+// a homeroom parent's Message button: the demo has the Kim family's conversation only
+const DEMO_THREAD_KEY = { S101: 'grace', S102: 'joshua' };
+const liveMsgToLive = liveMsgTo;
+liveMsgTo = function (student_id, person_id) {
+  if (!(LIVE.user && LIVE.user.demo)) return liveMsgToLive(student_id, person_id);
+  const th = S.threads.find(x => x.owner === STAFF_OWNER[S.role] && x.student === DEMO_THREAD_KEY[student_id]);
+  if (!th) return toast(t('hr.demoMsg'));
+  S.thread = th.id; go('msg');
+};
 Object.assign(A, {
   classes: demoOffice(liveClassesView),
   sched: demoOffice(liveSchOfficeView),

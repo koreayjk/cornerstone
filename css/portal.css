@@ -714,3 +714,12 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 }
 .sch-t td small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
 .sch-t .num{text-align:right}
+
+/* parent home: the child's homeroom teacher */
+.hr-card{display:flex;align-items:center;gap:16px;margin-bottom:24px;padding:18px 22px}
+.hr-card .av{flex:0 0 auto;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--navy3);color:#fff;font-weight:600;font-size:14px}
+.hr-card>div:nth-child(2){flex:1;min-width:0}
+.hr-card .eyebrow{display:block;font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--gold-ink);margin-bottom:3px}
+.hr-card b{display:block;font-size:17px;font-weight:600}
+.hr-card small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+@media(max-width:560px){.hr-card{flex-wrap:wrap}.hr-card .sbtn{width:100%}}

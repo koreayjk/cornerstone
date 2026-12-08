@@ -83,6 +83,7 @@ ${rows.map(c => `<tr><td><b>${esc(c.name)}</b>${c.sub ? `<small>${esc(c.sub)}</s
 const schM = (days, start, end, room) => days.map(weekday => ({ weekday, start, end, room }));
 const SCH_DEMO = {
   grace: [
+    ['Homeroom 10', 'Mrs. Taylor · Homeroom', schM([1, 2, 3, 4, 5], '08:00', '08:25', '201')],
     ['Algebra II', 'Mr. Collins', schM([1, 2, 3, 4, 5], '08:30', '09:20', '105')],
     ['English II (Honors)', 'Mrs. Taylor', schM([1, 2, 3, 4, 5], '09:25', '10:15', '201')],
     ['Biology', 'Dr. Reyes', [...schM([1, 3, 5], '10:20', '11:10', 'Lab'), ...schM([2, 4], '10:20', '11:50', 'Lab')]],

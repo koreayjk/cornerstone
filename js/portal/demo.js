@@ -7,12 +7,12 @@ const localISO = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset(
 const S = {
 role: null, view: 'home', thread: 1, child: 0, rejecting: null,
 children: [
-{ key: 'grace', name: 'Grace Kim', grade: 10, division: 'upper', intl: true, id: 'CCA-2026-0142', dob: 'March 14, 2011', entered: 'August 2024',
+{ key: 'grace', name: 'Grace Kim', grade: 10, division: 'upper', intl: true, homeroom: { name: 'Mrs. Sarah Taylor', ini: 'ST', thread: 1 }, id: 'CCA-2026-0142', dob: 'March 14, 2011', entered: 'August 2024',
   grades: [
   { c: 'English II (Honors)', t: 'Mrs. Taylor', g: 'A', p: 96 }, { c: 'Algebra II', t: 'Mr. Collins', g: 'A-', p: 92 }, { c: 'Biology', t: 'Dr. Reyes', g: 'A', p: 95 },
   { c: 'World History', t: 'Mr. Bennett', g: 'B+', p: 89 }, { c: 'Bible: Life of Christ', t: 'Pastor Hale', g: 'A', p: 98 }, { c: 'Spanish II', t: 'Sra. Morales', g: 'A-', p: 91 }],
   attendance: { present: 62, absent: 1, tardy: 0, excused: 1, excusedOn: '2026-10-09' } },
-{ key: 'joshua', name: 'Joshua Kim', grade: 4, division: 'lower', id: 'CCA-2026-0217', dob: 'September 2, 2017', entered: 'August 2023',
+{ key: 'joshua', name: 'Joshua Kim', grade: 4, division: 'lower', homeroom: { name: 'Mrs. Allen', ini: 'MA', thread: 4 }, id: 'CCA-2026-0217', dob: 'September 2, 2017', entered: 'August 2023',
   grades: [
   { c: 'Reading & Language Arts', t: 'Mrs. Allen', g: 'A', p: 95 }, { c: 'Mathematics', t: 'Mrs. Allen', g: 'A-', p: 91 }, { c: 'Science', t: 'Mrs. Allen', g: 'A', p: 94 },
   { c: 'Social Studies', t: 'Mrs. Allen', g: 'B+', p: 88 }, { c: 'Bible', t: 'Mrs. Allen', g: 'A', p: 97 }, { c: 'Spanish', t: 'Sra. Morales', g: 'A', p: 93 }],
@@ -391,6 +391,7 @@ return `${kidBar()}
 <div class="box kpi"><span>${esc(t('kpi.attendance'))}</span><b>${pct}%</b><small>${esc(t('kpi.absences', { n: att.absent }))}</small></div>
 <div class="box kpi"><span>${esc(t('kpi.unread'))}</span><b>${ua}</b><small><a href="#" onclick="go('ann');return false">${esc(t('kpi.readNow'))}</a></small></div>
 </div>
+${c.homeroom ? `<div class="box hr-card"><div class="av" aria-hidden="true">${c.homeroom.ini}</div><div><span class="eyebrow">${esc(t('hr.teacher'))}</span><b>${esc(c.homeroom.name)}</b><small>${esc(t('hr.teacherSub', { grade: gradeTxt(c) }))}</small></div><button class="sbtn" onclick="S.thread=${c.homeroom.thread};go('msg')" aria-label="${esc(t('hr.msg', { name: c.homeroom.name }))}">${esc(t('hr.message'))}</button></div>` : ''}
 <div class="grid2">
 <div class="box"><h2>${esc(t('home.latestAnn'))}</h2><div class="sub">${esc(t('home.latestAnnSub'))}</div>${parentAnns().slice(0, 3).map(a => annRow(a)).join('')}</div>
 <div class="box"><h2>${esc(t('home.upcoming'))}</h2><div class="sub">${esc(t('home.upcomingSub'))}</div><div class="cal">${S.events.filter(e => e.upcoming).map(e => evRow(e)).join('')}</div></div>
@@ -691,7 +692,7 @@ const tsub = x => [x.subj, x.subjKey && t(x.subjKey)].filter(Boolean).join(' · 
 const name = x => parent ? tname(x) : t('me.parentName');
 const sub = x => parent ? tsub(x) : t('msg.re', { student: kidBy(x.student).name, name: tname(x) });
 const avBg = parent ? 'var(--navy3);color:#fff' : 'var(--gold)';
-return `<div class="msgs"><div class="th-list">${list.map(x => `<button class="th ${x.id === th.id ? 'on' : ''}"${x.id === th.id ? ' aria-current="true"' : ''} onclick="S.thread=${x.id};render()"><div class="av" style="background:${avBg}">${parent ? x.ini : 'KF'}</div><div style="min-width:0"><b>${esc(name(x))}</b><small>${esc(x.msgs[x.msgs.length - 1].text)}</small></div>${unread(x) ? '<span class="dot" aria-hidden="true"></span>' : ''}</button>`).join('')}</div>
+return `<div class="msgs"><div class="th-list">${list.map(x => `<button class="th ${x.id === th.id ? 'on' : ''}"${x.id === th.id ? ' aria-current="true"' : ''} onclick="S.thread=${x.id};render()"><div class="av" style="background:${avBg}">${parent ? x.ini : 'KF'}</div><div style="min-width:0"><b>${esc(name(x))}</b>${parent && x.subjKey === 'msg.homeroom' ? ` <span class="tag gold">${esc(t('msg.homeroom'))}</span>` : ''}<small>${esc(x.msgs[x.msgs.length - 1].text)}</small></div>${unread(x) ? '<span class="dot" aria-hidden="true"></span>' : ''}</button>`).join('')}</div>
 <div class="conv"><div class="conv-h"><div class="av" style="background:${avBg}">${parent ? th.ini : 'KF'}</div><div><b>${esc(name(th))}</b><br><small style="color:var(--muted)">${esc(sub(th))}</small></div></div>
 <div class="conv-b" id="cb">${th.msgs.map(m => `<div class="bub ${m.from === me ? 'me' : ''}">${esc(m.text)}<small>${esc(msgTime(m.at))}</small></div>`).join('')}</div>
 <div class="conv-f"><input id="mIn" placeholder="${esc(t('msg.ph'))}" aria-label="${esc(t('msg.ph'))}" onkeydown="if(event.key==='Enter'&&!event.isComposing)send()"><button class="sbtn pri" onclick="send()">${esc(t('msg.send'))}</button></div></div></div>`;

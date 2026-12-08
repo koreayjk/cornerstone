@@ -31,13 +31,19 @@ const liveActive = () => (LIVE.students.length ? LIVE.students : LIVE.kids).filt
 function liveSchParentView() {
   const kids = LIVE.kids;
   if (!kids.length) return `<div class="box"><div class="empty">${esc(t('live.acad.noKids'))}</div></div>`;
-  return kids.map(s => schKidBox(liveStuName(s), t('sch.sub', { grade: liveGrade(s.grade) }),
-    liveStuClassIds(s.id).map(id => LIVE.classes.find(c => c.id === id)).filter(Boolean).map(c => liveSchClass(c)))).join('');
+  return kids.map(s => {
+    const cls = liveStuClassIds(s.id).map(id => LIVE.classes.find(c => c.id === id)).filter(Boolean);
+    // the homeroom class's teacher, as in Academics; only parents get the Message link
+    const hrc = cls.find(c => c.homeroom && c.teacher_id);
+    const hr = hrc && { name: liveTeacherName(hrc), onclick: LIVE.profile.role === 'parent' ? `liveMsgTo('${s.id}','${hrc.teacher_id}')` : '' };
+    return schKidBox(liveStuName(s), t('sch.sub', { grade: liveGrade(s.grade) }),
+      cls.map(c => ({ ...liveSchClass(c), hr: !!c.homeroom, hrT: !!hrc && c.teacher_id === hrc.teacher_id })), hr);
+  }).join('');
 }
 
 // ---------- a teacher's own week (teachers, and office staff who teach) ----------
 function liveSchTeacherView() {
-  return schTeacherBox(LIVE.profile.full_name, liveOwnClasses().map(c => ({ ...liveSchClass(c), sub: c.period ? t('live.cls.periodN', { n: c.period }) : '', n: liveSeats(c.id) })));
+  return schTeacherBox(LIVE.profile.full_name, liveOwnClasses().map(c => ({ ...liveSchClass(c), sub: c.period ? t('live.cls.periodN', { n: c.period }) : '', n: liveSeats(c.id), hr: !!c.homeroom })));
 }
 
 // ---------- office: grade and student schedules ----------
@@ -117,7 +123,7 @@ function liveSchCatalog() {
     const st = !sc.meetings.length ? 'notime' : cl.length ? 'clash' : on ? 'on' : 'fits';
     const why = st === 'clash' ? t(on ? 'sch.st.overlaps' : 'sch.st.clash', { name: cl[0].c.name, when: `${schDay(cl[0].m.weekday)} ${schTime(cl[0].m.start)}` }) : t('sch.st.' + st);
     return `<li class="sch-c st-${st}${on ? ' on' : ''}" onmouseenter="liveSchHover('${c.id}')" onmouseleave="liveSchHover(null)" onfocusin="liveSchHover('${c.id}')" onfocusout="liveSchHover(null)">
-<div><b>${esc(c.name)}</b><small>${esc([liveTeacherName(c), sc.meetings.length ? schWhen(sc.meetings) : '', schRooms(sc.meetings)].filter(Boolean).join(' · '))}</small><span class="sch-st"><i aria-hidden="true"></i>${esc(why)}</span>${seats}</div>
+<div><b>${esc(c.name)}${c.homeroom ? schHrClassTag() : ''}</b><small>${esc([liveTeacherName(c), sc.meetings.length ? schWhen(sc.meetings) : '', schRooms(sc.meetings)].filter(Boolean).join(' · '))}</small><span class="sch-st"><i aria-hidden="true"></i>${esc(why)}</span>${seats}</div>
 <button class="sbtn${on ? '' : ' pri'}" onclick="liveSchToggle('${c.id}')" aria-label="${esc(t(on ? 'sch.removeA' : 'sch.addA', { name: c.name }))}">${esc(t(on ? 'sch.remove' : 'sch.add'))}</button></li>`;
   };
   return `<div class="box sch-cat"><h2>${esc(t('sch.catTitle'))}</h2><div class="sub">${esc(t('sch.catSub'))}</div>

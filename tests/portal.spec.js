@@ -431,3 +431,15 @@ test('demo teacher: My homeroom with averages, attendance and parents', async ({
   await page.locator('.hr-t tr', { hasText: 'Daniel Park' }).getByRole('button', { name: /Message/ }).click();
   await expect(page.locator('.toast, #toast').first()).toContainText('Kim family');
 });
+
+test('demo parent: each child shows their homeroom teacher', async ({ page }) => {
+  await open(page, 'portal/', 'ko');
+  await page.evaluate(() => enter('parent'));
+  await expect(page.locator('.hr-card')).toContainText('담임 선생님');
+  await expect(page.locator('.hr-card b')).toHaveText('Mrs. Sarah Taylor');
+  await page.evaluate(() => pickChild(1));
+  await expect(page.locator('.hr-card b')).toHaveText('Mrs. Allen');
+  await page.locator('.hr-card button').click();
+  await expect(page.locator('.conv-h b')).toHaveText('Mrs. Allen');
+  await expect(page.locator('.th.on .tag')).toHaveText('담임');
+});

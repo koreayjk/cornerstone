@@ -26,7 +26,7 @@ function useRows(rows) {
 }
 
 // ---------- public calendar for everyone ----------
-loadPublicEvents().then(rows => { if (rows && !LIVE.user) { useRows(rows); render() } });
+loadPublicEvents().then(rows => { if (rows && (!LIVE.user || LIVE.user.demo)) { useRows(rows); render() } });
 
 // ---------- Supabase Auth ----------
 const liveMsg = (text, bad) => { const m = document.getElementById('siMsg'); if (m) { m.textContent = text; m.classList.toggle('bad', !!bad) } };
@@ -34,7 +34,7 @@ const liveEmail = () => (document.getElementById('siEmail').value || '').trim();
 async function liveClient() { if (!LIVE.sb) LIVE.sb = await getSupabase(); return LIVE.sb }
 async function liveRun(fn) {
   if (LIVE.busy) return; LIVE.busy = true;
-  try { await fn() } catch (e) { if (S.role === 'live') toast(t('live.error')); else liveMsg(t('live.error'), true) } finally { LIVE.busy = false }
+  try { await fn() } catch (e) { if (S.role === 'live' || (LIVE.user && LIVE.user.demo)) toast(t('live.error')); else liveMsg(t('live.error'), true) } finally { LIVE.busy = false }
 }
 function liveSignIn(ev) {
   ev.preventDefault();

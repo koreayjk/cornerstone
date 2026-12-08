@@ -217,7 +217,7 @@ if (S.role === 'teacher') return [['home', 'dashboard', 'home'], ['ann', 'postNo
 const pend = S.requests.filter(r => r.status < 2).length;
 const inv = S.accounts.filter(a => a.status === 'invited').length;
 const late = typeof account === 'function' ? S.fin.students.map(account).filter(x => x.status === 'overdue').length : 0;
-return [['home', 'dashboard', 'home'], ['doc', 'requests', 'inbox', pend], ['students', 'students', 'roster'], ['fin', 'tuition', 'money', late], ['people', 'accounts', 'users', inv], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['cal', 'calendar', 'cal']];
+return [['home', 'dashboard', 'home'], ['doc', 'requests', 'inbox', pend], ['students', 'students', 'roster'], ['classes', 'classes', 'acad'], ['sched', 'schedules', 'clock'], ['gb', 'gradebook', 'acad'], ['att', 'attendance', 'check'], ['fin', 'tuition', 'money', late], ['people', 'accounts', 'users', inv], ['ann', 'postNotice', 'ann'], ['msg', 'messages', 'msg', um], ['cal', 'calendar', 'cal']];
 }
 function renderNav() {
 const items = navItems();
@@ -258,7 +258,7 @@ renderMe(); renderNav();
 const titles = {
   parent: { home: 'home', ann: 'announcements', msg: 'messages', acad: 'academics', sched: 'schedule', doc: 'documents', cal: 'calendar' },
   teacher: { home: 'dashboard', ann: 'postNotice', msg: 'messages', acad: 'gradebook', att: 'attendance', sched: 'mySchedule', cal: 'calendar' },
-  admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', cal: 'calendar' },
+  admin: { home: 'dashboard', ann: 'postNotice', msg: 'messages', doc: 'requests', students: 'students', fin: 'tuition', settings: 'settings', people: 'accounts', classes: 'classes', sched: 'schedules', gb: 'gradebook', att: 'attendance', cal: 'calendar' },
   live: S.role === 'live' ? (liveIsStaff() ? { ann: 'postNotice', msg: 'messages', gb: 'gradebook', att: 'attendance', hr: 'homeroom', sched: 'mySchedule', cal: 'calendar', ...(liveIsAdmin() ? { doc: 'requests', fin: 'tuition', settings: 'settings', roster: 'students', classes: 'classes', sched: 'schedules', accts: 'accounts' } : {}) } : { ann: 'announcements', msg: 'messages', i20: 'i20', acad: 'academics', sched: 'schedule', doc: 'documents', fin: 'tuition', cal: 'calendar' }) : {} }[S.role];
 if (!titles[S.view]) S.view = S.role === 'live' ? 'cal' : 'home';
 document.getElementById('ptitle').textContent = t('title.' + titles[S.view]);

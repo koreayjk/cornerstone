@@ -86,7 +86,8 @@ function charges(s) {
     out.push({ due: iso(FIN_YEAR, 8, 1), label: 'sem1', amount: half }, { due: iso(FIN_YEAR + 1, 1, S.cfg.dueDay), label: 'sem2', amount: half });
   } else {
     const n = s.schedule === 'm12' ? 12 : 10, each = cents(Math.max(0, baseMonthly(s, s.schedule) * (1 - pct / 100) - custAmt));
-    MONTHS.slice(0, n).filter(mo => !start || mo.key >= start.slice(0, 7)).forEach(mo => out.push({ due: iso(mo.y, mo.m, S.cfg.dueDay), label: mo.key, amount: each }));
+    // a student who starts after this month's due day pays that month's installment on the day they start
+    MONTHS.slice(0, n).filter(mo => !start || mo.key >= start.slice(0, 7)).forEach(mo => { const d = iso(mo.y, mo.m, S.cfg.dueDay); out.push({ due: start && d < start ? start : d, label: mo.key, amount: each }) });
   }
   (s.extras || []).forEach(x => out.push({ due: x.date, label: 'x:' + x.kind, amount: x.amount, note: x.note, xid: x.id }));
   out.sort((a, b) => a.due.localeCompare(b.due));

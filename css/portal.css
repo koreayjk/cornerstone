@@ -723,3 +723,6 @@ html.i18n-pending .login-card,html.i18n-pending .portal{visibility:hidden}
 .hr-card b{display:block;font-size:17px;font-weight:600}
 .hr-card small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 @media(max-width:560px){.hr-card{flex-wrap:wrap}.hr-card .sbtn{width:100%}}
+.hr-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:-6px 0 14px;font-size:13.5px;color:var(--muted)}
+.hr-line b{color:var(--ink,#1D1D1F);font-weight:600}
+.hr-line a{color:var(--gold-ink);font-weight:600}

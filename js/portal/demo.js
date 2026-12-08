@@ -7,12 +7,12 @@ const localISO = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset(
 const S = {
 role: null, view: 'home', thread: 1, child: 0, rejecting: null,
 children: [
-{ key: 'grace', name: 'Grace Kim', grade: 10, division: 'upper', intl: true, homeroom: { name: 'Mrs. Sarah Taylor', ini: 'ST', thread: 1 }, id: 'CCA-2026-0142', dob: 'March 14, 2011', entered: 'August 2024',
+{ key: 'grace', name: 'Grace Kim', grade: 10, division: 'upper', intl: true, homeroom: { name: 'Mrs. Sarah Taylor', short: 'Mrs. Taylor', ini: 'ST', thread: 1 }, id: 'CCA-2026-0142', dob: 'March 14, 2011', entered: 'August 2024',
   grades: [
   { c: 'English II (Honors)', t: 'Mrs. Taylor', g: 'A', p: 96 }, { c: 'Algebra II', t: 'Mr. Collins', g: 'A-', p: 92 }, { c: 'Biology', t: 'Dr. Reyes', g: 'A', p: 95 },
   { c: 'World History', t: 'Mr. Bennett', g: 'B+', p: 89 }, { c: 'Bible: Life of Christ', t: 'Pastor Hale', g: 'A', p: 98 }, { c: 'Spanish II', t: 'Sra. Morales', g: 'A-', p: 91 }],
   attendance: { present: 62, absent: 1, tardy: 0, excused: 1, excusedOn: '2026-10-09' } },
-{ key: 'joshua', name: 'Joshua Kim', grade: 4, division: 'lower', homeroom: { name: 'Mrs. Allen', ini: 'MA', thread: 4 }, id: 'CCA-2026-0217', dob: 'September 2, 2017', entered: 'August 2023',
+{ key: 'joshua', name: 'Joshua Kim', grade: 4, division: 'lower', homeroom: { name: 'Mrs. Allen', short: 'Mrs. Allen', ini: 'MA', thread: 4 }, id: 'CCA-2026-0217', dob: 'September 2, 2017', entered: 'August 2023',
   grades: [
   { c: 'Reading & Language Arts', t: 'Mrs. Allen', g: 'A', p: 95 }, { c: 'Mathematics', t: 'Mrs. Allen', g: 'A-', p: 91 }, { c: 'Science', t: 'Mrs. Allen', g: 'A', p: 94 },
   { c: 'Social Studies', t: 'Mrs. Allen', g: 'B+', p: 88 }, { c: 'Bible', t: 'Mrs. Allen', g: 'A', p: 97 }, { c: 'Spanish', t: 'Sra. Morales', g: 'A', p: 93 }],
@@ -266,6 +266,8 @@ const V = { parent: P, teacher: T, admin: A, live: LV }[S.role];
 document.getElementById('pbody').innerHTML = V[S.view]();
 if (S.view === 'people') renderMail();
 }
+// the child's homeroom teacher above the Academics table (demo and live); the link opens their messages
+const hrLine = (name, onclick) => `<p class="hr-line"><span class="tag gold">${esc(t('msg.homeroom'))}</span> <b>${esc(name)}</b>${onclick ? ` · <a href="#" onclick="${onclick};return false">${esc(t('hr.message'))}</a>` : ''}</p>`;
 // child switcher (parent only): shown above every child-specific view
 function kidBar() {
 return `<div class="kids" role="group" aria-label="${esc(t('child.choose'))}"><span>${esc(t('child.viewing'))}</span>${S.children.map((c, i) => `<button class="${i === S.child ? 'on' : ''}" aria-pressed="${i === S.child}" onclick="pickChild(${i})">${esc(c.name.split(' ')[0])} · ${esc(gradeTxt(c))}</button>`).join('')}</div>`;
@@ -401,9 +403,11 @@ ann() { return `<div class="box"><h2 class="sr">${esc(t('title.announcements'))}
 msg() { return kidBar() + msgView() },
 acad() {
 const c = kid(), att = attendanceOf(c);
+const hr = c.homeroom;
 return `${kidBar()}<div class="grid2"><div class="box"><h2>${esc(t('acad.semester'))}</h2><div class="sub">${esc(t('acad.sub', { name: c.name, grade: gradeTxt(c) }))}</div>
+${hr ? hrLine(hr.name, `S.thread=${hr.thread};go('msg')`) : ''}
 <div class="tbl-wrap"><table class="acadt"><tr><th>${esc(t('th.course'))}</th><th class="col-t">${esc(t('th.teacher'))}</th><th>${esc(t('th.progress'))}</th><th>${esc(t('th.grade'))}</th></tr>
-${gradesOf(c).map(g => `<tr><td><b style="font-weight:600">${g.c}</b>${g.updated ? ` <span class="tag green">${esc(t('acad.updated'))}</span>` : ''}</td><td class="col-t" style="color:var(--muted)">${g.t}</td><td><div class="bar2"><i style="width:${g.p}%"></i></div><small style="color:var(--muted)">${g.p}%</small></td><td class="grade">${g.g}</td></tr>`).join('')}
+${gradesOf(c).map(g => `<tr><td><b style="font-weight:600">${g.c}</b>${g.updated ? ` <span class="tag green">${esc(t('acad.updated'))}</span>` : ''}</td><td class="col-t" style="color:var(--muted)">${g.t}${hr && g.t === hr.short ? ` <span class="tag gold">${esc(t('msg.homeroom'))}</span>` : ''}</td><td><div class="bar2"><i style="width:${g.p}%"></i></div><small style="color:var(--muted)">${g.p}%</small></td><td class="grade">${g.g}</td></tr>`).join('')}
 </table></div></div>
 <div><div class="box kpi" style="margin-bottom:18px"><span>${esc(t('kpi.present'))}</span><b>${att.present}</b><small>${esc(t('kpi.daysSemester'))}</small></div>
 <div class="box kpi" style="margin-bottom:18px"><span>${esc(t('kpi.absentTardy'))}</span><b>${att.absent} · ${att.tardy}</b><small>${esc(t('kpi.excused', { n: att.excused, date: fmt.day(att.excusedOn) }))}</small>${att.today ? `<small class="today">${esc(t('att.today', { status: t('att.s.' + att.today) }))}</small>` : ''}</div>

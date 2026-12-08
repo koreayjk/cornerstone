@@ -880,6 +880,7 @@ test('a homeroom teacher sees each student’s grades and attendance and message
   await page.evaluate(() => go('hr'));
   await row.getByRole('button', { name: /Details/ }).click();
   await expect(page.locator('.hr-detail .acadt')).toContainText('Mr. Other Teacher');
+  await expect(page.locator('.hr-detail .hr-line')).toHaveText('Homeroom Office Tester');
   problems.push(...await layoutIssues(page, '#portal'));
   if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
   // message the parent: a thread about this student opens

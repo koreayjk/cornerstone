@@ -92,7 +92,7 @@ test('teacher edits a grade and the family sees the new average', async ({ page 
   await page.evaluate(() => { enter('parent'); pickChild(0); go('acad') });
   await expect(englishRow.locator('.grade')).toHaveText('B');
   await expect(englishRow).toContainText('85%');
-  await expect(englishRow.locator('.tag')).toHaveText('Updated');
+  await expect(englishRow.locator('.tag.green')).toHaveText('Updated');
 });
 
 test('gradebook rejects scores outside 0–100 and can add an assignment', async ({ page }) => {
@@ -439,6 +439,10 @@ test('demo parent: each child shows their homeroom teacher', async ({ page }) =>
   await expect(page.locator('.hr-card b')).toHaveText('Mrs. Sarah Taylor');
   await page.evaluate(() => pickChild(1));
   await expect(page.locator('.hr-card b')).toHaveText('Mrs. Allen');
+  await page.evaluate(() => go('acad'));
+  await expect(page.locator('.hr-line')).toContainText('Mrs. Allen');
+  await expect(page.locator('.acadt .col-t .tag')).toHaveCount(5);
+  await page.evaluate(() => go('home'));
   await page.locator('.hr-card button').click();
   await expect(page.locator('.conv-h b')).toHaveText('Mrs. Allen');
   await expect(page.locator('.th.on .tag')).toHaveText('담임');

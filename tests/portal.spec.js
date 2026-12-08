@@ -3,7 +3,7 @@ const { test, expect } = require('./fixtures');
 const fs = require('fs');
 const { LANGS, open, layoutIssues, axe } = require('./helpers');
 
-const VIEWS = { parent: ['home', 'ann', 'msg', 'acad', 'sched', 'doc', 'cal'], teacher: ['home', 'ann', 'msg', 'acad', 'att', 'sched', 'cal'], admin: ['home', 'doc', 'students', 'fin', 'settings', 'people', 'ann', 'msg', 'cal'] };
+const VIEWS = { parent: ['home', 'ann', 'msg', 'acad', 'sched', 'doc', 'cal'], teacher: ['home', 'ann', 'msg', 'acad', 'att', 'sched', 'cal'], admin: ['home', 'doc', 'students', 'classes', 'sched', 'gb', 'att', 'fin', 'settings', 'people', 'ann', 'msg', 'cal'] };
 
 for (const lang of LANGS) {
   test(`portal [${lang}]: every role, view and child renders cleanly`, async ({ page }, info) => {
@@ -26,7 +26,7 @@ for (const lang of LANGS) {
 test('mobile tab bar shows every item for each role', async ({ page }, info) => {
   test.skip(info.project.name !== 'mobile', 'mobile only');
   await open(page, 'portal/', 'en');
-  for (const [role, n] of [['parent', 7], ['teacher', 7], ['admin', 8]]) {
+  for (const [role, n] of [['parent', 7], ['teacher', 7], ['admin', 12]]) {
     await page.evaluate(r => enter(r), role);
     await expect(page.locator('#mtab button')).toHaveCount(n);
   }
@@ -372,4 +372,46 @@ test('portal calendar: month grid with no-school, early-release and Saturday day
   await expect(page.locator('.pcal td.k-sat')).toHaveCount(2);
   await expect(page.locator('.pcal td.k-early span')).toHaveText('18');
   await expect(page.locator('.cal p')).toHaveCount(5);
+});
+
+test('demo office: classes, schedules, gradebook and attendance work without signing in', async ({ page }) => {
+  await open(page, 'portal/', 'en');
+  page.on('dialog', d => d.accept());
+  await page.evaluate(() => { enter('admin'); go('classes') });
+  await expect(page.locator('#pbody .acct')).toHaveCount(21);
+  await expect(page.locator('#pbody .acct', { hasText: 'Yearbook' })).toContainText('Full');
+  // a new class with a time, then its printed roster
+  await page.getByRole('button', { name: 'Add class' }).click();
+  await page.fill('#lcName', 'Debate');
+  await page.selectOption('#lcTeacher', { label: 'Mr. Bennett · Teacher' });
+  await page.locator('#lcTimes .lc-days input[value="2"]').check();
+  await page.locator('#lcTimes .lc-days input[value="4"]').check();
+  await page.fill('#lcS0', '14:20'); await page.fill('#lcE0', '15:10');
+  await page.locator('#lcKids label', { hasText: 'Grace Kim' }).locator('input').check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('#pbody .acct', { hasText: 'Debate' })).toContainText('Tue, Thu');
+  await page.locator('#pbody .acct', { hasText: 'Algebra II' }).getByRole('button', { name: /roster/i }).click();
+  await expect(page.locator('#doc h2')).toHaveText('Class Roster');
+  await expect(page.locator('#doc td.gd').first()).toContainText('(979) 555-');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#docModal')).not.toHaveClass(/open/);
+  // a student's own schedule shows what differs from the grade's
+  await page.evaluate(() => go('sched'));
+  await expect(page.locator('.sch-main h2')).toHaveText('Grade 10 common schedule');
+  await page.getByRole('button', { name: 'Student schedules' }).click();
+  await page.selectOption('#schStu', { label: 'Hannah Lee · Grade 10' });
+  await expect(page.locator('.sch-diff')).toContainText('World History');
+  // gradebook: a score changes the average and is kept after saving
+  await page.evaluate(() => go('gb'));
+  await page.selectOption('#gbCls', { label: 'English II (Honors) · Period 2' });
+  const cell = page.getByLabel('Grace Kim — Project');
+  await cell.fill('100');
+  await page.getByRole('button', { name: 'Save grades' }).click();
+  await page.evaluate(() => { go('att'); go('gb') });
+  await expect(page.getByLabel('Grace Kim — Project')).toHaveValue('100');
+  // attendance for today
+  await page.evaluate(() => go('att'));
+  await page.locator('.attrow', { hasText: 'Grace Kim' }).getByText('Absent').click();
+  await page.getByRole('button', { name: 'Save attendance' }).click();
+  await expect(page.locator('#pbody .tag.green')).toBeVisible();
 });

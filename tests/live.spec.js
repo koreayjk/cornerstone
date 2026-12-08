@@ -1033,6 +1033,7 @@ test('a parent sees each child’s weekly schedule', async ({ page }, info) => {
   await expect(page.locator('.sch-t tr', { hasText: 'English II' })).toContainText('Mrs. Demo Teacher');
   await expect(page.locator('.sch-t tr', { hasText: 'English II' })).toContainText('201');
   await expect(page.locator('.tt-b.k-clash')).toHaveCount(0);
+  await expect(page.locator('.sch-kid .hr-line')).toHaveCount(0);           // no homeroom class yet
   await expect(page.getByRole('button', { name: /추가|빼기/ })).toHaveCount(0);   // read only
   problems.push(...await layoutIssues(page, '#portal'));
   if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
@@ -1117,6 +1118,22 @@ test('a teacher sees their own week, and office staff who teach see it in Schedu
   problems.push(...await layoutIssues(page, '#portal'));
   if (info.project.name === 'desktop') problems.push(...await axe(page, '#portal'));
   expect(problems).toEqual([]);
+});
+
+test('the homeroom teacher is marked on a parent’s schedule', async ({ page }) => {
+  const tables = SCH_TABLES();
+  tables.classes.push({ id: 'c-hr', name: 'Homeroom 10', division: 'upper', period: null, homeroom: true, teacher_id: 'u-teacher', teacher: { full_name: 'Mrs. Demo Teacher' } });
+  tables.class_meetings.push(...MEET('m-hr', 'c-hr', [1, 2, 3, 4, 5], '08:00', '08:25', '201'));
+  tables.students = [KID]; tables.enrollments = [{ student_id: 's-1', class_id: 'c-eng' }, { student_id: 's-1', class_id: 'c-alg' }, { student_id: 's-1', class_id: 'c-hr' }];
+  await mockSupabase(page, { role: 'parent', tables });
+  await open(page, 'portal/', 'en');
+  await signIn(page, 'lee.family@example.com');
+  await page.evaluate(() => go('sched'));
+  await expect(page.locator('.sch-kid .hr-line')).toContainText('Homeroom Mrs. Demo Teacher');
+  await expect(page.locator('.sch-kid .hr-line a')).toHaveText('Message');
+  await expect(page.locator('.sch-t tr', { hasText: 'English II' }).locator('.tag')).toHaveText('Homeroom');
+  await expect(page.locator('.sch-t tr', { hasText: 'Algebra II' }).locator('.tag')).toHaveCount(0);
+  await expect(page.locator('.sch-t tr').nth(1)).toContainText('Homeroom 10');
 });
 
 test('office staff who teach find their week under Schedules', async ({ page }) => {

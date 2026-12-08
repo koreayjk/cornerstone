@@ -446,4 +446,14 @@ test('demo parent: each child shows their homeroom teacher', async ({ page }) =>
   await page.locator('.hr-card button').click();
   await expect(page.locator('.conv-h b')).toHaveText('Mrs. Allen');
   await expect(page.locator('.th.on .tag')).toHaveText('담임');
+  // Schedule: the homeroom line and a tag beside each of that teacher's classes
+  await page.evaluate(() => { pickChild(0); go('sched') });
+  await expect(page.locator('.sch-kid .hr-line')).toContainText('Mrs. Sarah Taylor');
+  await expect(page.locator('.sch-t .tag')).toHaveCount(2);                 // Homeroom 10, English II
+  await expect(page.locator('.sch-t tr').nth(1)).toContainText('Homeroom 10');
+  await page.locator('.sch-kid .hr-line a').click();
+  await expect(page.locator('.conv-h b')).toHaveText('Mrs. Sarah Taylor');
+  // the teacher's own week tags the homeroom class
+  await page.evaluate(() => { enter('teacher'); go('sched') });
+  await expect(page.locator('.sch-t tr', { hasText: 'Homeroom 10' }).locator('.tag')).toHaveText('담임 반');
 });

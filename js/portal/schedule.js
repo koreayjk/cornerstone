@@ -57,12 +57,15 @@ function schPickDay(d) {
   SCH_DAY = d;
   document.querySelectorAll('.tt').forEach(el => { el.dataset.day = d; el.querySelectorAll('.tt-pick button').forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === d))) });
 }
-// a child's week and the list of classes under it (parents: demo and live)
-function schKidBox(name, sub, list) {
-  const rows = list.slice().sort((a, b) => a.name.localeCompare(b.name));
-  return `<div class="box sch-kid"><h2>${esc(name)}</h2><div class="sub">${esc(sub)}</div>
+// a child's week and the list of classes under it (parents: demo and live);
+// `hr` = { name, onclick } names the homeroom teacher, whose classes (c.hrT) are tagged
+const schHrTag = () => ` <span class="tag gold">${esc(t('msg.homeroom'))}</span>`;
+const schHrClassTag = () => ` <span class="tag gold">${esc(t('live.cls.homeroomTag'))}</span>`;
+function schKidBox(name, sub, list, hr) {
+  const rows = list.slice().sort((a, b) => (b.hr ? 1 : 0) - (a.hr ? 1 : 0) || a.name.localeCompare(b.name));
+  return `<div class="box sch-kid"><h2>${esc(name)}</h2><div class="sub">${esc(sub)}</div>${hr ? hrLine(hr.name, hr.onclick) : ''}
 ${rows.length ? schGrid(schMark(rows), t('sch.weekOf', { name })) + `<div class="tbl-wrap"><table class="sch-t"><tr><th>${esc(t('th.course'))}</th><th>${esc(t('th.teacher'))}</th><th>${esc(t('sch.th.when'))}</th><th>${esc(t('sch.th.room'))}</th></tr>
-${rows.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.sub || '—')}</td><td>${esc(c.meetings.length ? schWhen(c.meetings) : t('sch.noTime'))}</td><td>${esc(schRooms(c.meetings) || '—')}</td></tr>`).join('')}</table></div>`
+${rows.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.sub || '—')}${c.hrT ? schHrTag() : ''}</td><td>${esc(c.meetings.length ? schWhen(c.meetings) : t('sch.noTime'))}</td><td>${esc(schRooms(c.meetings) || '—')}</td></tr>`).join('')}</table></div>`
     : `<div class="empty">${esc(t('sch.empty'))}</div>`}
 <p class="fin-note">${esc(t('sch.parentNote'))}</p></div>`;
 }
@@ -74,7 +77,7 @@ function schTeacherBox(name, list) {
   const hours = Math.round(mins / 6) / 10;
   return `<div class="box sch-kid sch-teacher"><h2>${esc(t('sch.t.title'))}</h2><div class="sub">${esc(name)} · ${esc(t('sch.t.sub', { n: rows.length, h: hours.toLocaleString(I18N.LANGS[I18N.lang].locale) }))}</div>
 ${rows.length ? schGrid(schMark(rows), t('sch.weekOf', { name })) + `<div class="tbl-wrap"><table class="sch-t"><tr><th>${esc(t('th.course'))}</th><th>${esc(t('sch.th.when'))}</th><th>${esc(t('sch.th.room'))}</th><th class="num">${esc(t('sch.th.students'))}</th></tr>
-${rows.map(c => `<tr><td><b>${esc(c.name)}</b>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</td><td>${esc(c.meetings.length ? schWhen(c.meetings) : t('sch.noTime'))}</td><td>${esc(schRooms(c.meetings) || '—')}</td><td class="num">${c.n ?? '—'}</td></tr>`).join('')}</table></div>`
+${rows.map(c => `<tr><td><b>${esc(c.name)}</b>${c.hr ? schHrClassTag() : ''}${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</td><td>${esc(c.meetings.length ? schWhen(c.meetings) : t('sch.noTime'))}</td><td>${esc(schRooms(c.meetings) || '—')}</td><td class="num">${c.n ?? '—'}</td></tr>`).join('')}</table></div>`
     : `<div class="empty">${esc(t('sch.t.empty'))}</div>`}
 <p class="fin-note">${esc(t('sch.t.note'))}</p></div>`;
 }
@@ -83,7 +86,7 @@ ${rows.map(c => `<tr><td><b>${esc(c.name)}</b>${c.sub ? `<small>${esc(c.sub)}</s
 const schM = (days, start, end, room) => days.map(weekday => ({ weekday, start, end, room }));
 const SCH_DEMO = {
   grace: [
-    ['Homeroom 10', 'Mrs. Taylor · Homeroom', schM([1, 2, 3, 4, 5], '08:00', '08:25', '201')],
+    ['Homeroom 10', 'Mrs. Taylor', schM([1, 2, 3, 4, 5], '08:00', '08:25', '201')],
     ['Algebra II', 'Mr. Collins', schM([1, 2, 3, 4, 5], '08:30', '09:20', '105')],
     ['English II (Honors)', 'Mrs. Taylor', schM([1, 2, 3, 4, 5], '09:25', '10:15', '201')],
     ['Biology', 'Dr. Reyes', [...schM([1, 3, 5], '10:20', '11:10', 'Lab'), ...schM([2, 4], '10:20', '11:50', 'Lab')]],
@@ -110,9 +113,10 @@ const SCH_TEACHER_DEMO = [
   ['English IV', 'Grade 12', schM([1, 3, 5], '13:25', '14:15', '201'), 9]
 ];
 function schTeacherDemoView() {
-  return schTeacherBox('Mrs. Sarah Taylor', SCH_TEACHER_DEMO.map(([name, sub, meetings, n], i) => ({ id: 't' + i, name, sub, meetings, n, kind: '' })));
+  return schTeacherBox('Mrs. Sarah Taylor', SCH_TEACHER_DEMO.map(([name, sub, meetings, n], i) => ({ id: 't' + i, name, sub, meetings, n, kind: '', hr: name.startsWith('Homeroom') })));
 }
 function schDemoView() {
-  const c = kid(), list = (SCH_DEMO[c.key] || []).map(([name, sub, meetings], i) => ({ id: c.key + i, name, sub, meetings, kind: '' }));
-  return kidBar() + schKidBox(c.name, t('sch.sub', { grade: gradeTxt(c) }), list);
+  const c = kid(), hr = c.homeroom;
+  const list = (SCH_DEMO[c.key] || []).map(([name, sub, meetings], i) => ({ id: c.key + i, name, sub, meetings, kind: '', hr: name.startsWith('Homeroom'), hrT: !!hr && sub === hr.short }));
+  return kidBar() + schKidBox(c.name, t('sch.sub', { grade: gradeTxt(c) }), list, hr && { name: hr.name, onclick: `S.thread=${hr.thread};go('msg')` });
 }

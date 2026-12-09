@@ -125,6 +125,8 @@ async function liveSignOut() {
 }
 // sessions from an earlier visit, or the link in an invitation / sign-in / reset email
 async function liveBoot() {
+  // the website footer's "Staff sign-in" link opens the school-account form
+  if (location.hash === '#signin') { const f = document.getElementById('signin'); if (f) f.open = true }
   const fromLink = LIVE_HASH.has('access_token') || LIVE_HASH.has('error_description');
   let stored = false; try { stored = !!(LIVE_SESSION && localStorage.getItem(LIVE_SESSION)) } catch (e) {}
   if (!fromLink && !stored) return;

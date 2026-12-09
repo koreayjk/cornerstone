@@ -169,3 +169,12 @@ test('school calendar: month grid, every date, .ics download', async ({ page }) 
   expect(body).toContain('DTSTART;VALUE=DATE:20261123');
   expect((body.match(/BEGIN:VEVENT/g) || []).length).toBeGreaterThan(50);
 });
+
+test('footer: Staff sign-in opens the portal with the school-account form open', async ({ page }) => {
+  await open(page, '', 'ko');
+  const link = page.locator('footer .legal-links a', { hasText: '교직원 로그인' });
+  await expect(link).toHaveAttribute('href', /portal\/#signin$/);
+  await link.click();
+  await expect(page).toHaveURL(/portal\/#signin$/);
+  await expect(page.locator('#signin')).toHaveAttribute('open', '');
+});

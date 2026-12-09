@@ -316,7 +316,9 @@ html.i18n-pending body{visibility:hidden}
 .legal ul{margin:4px 0 0 1.2em}
 .legal li+li{margin-top:8px}
 .legal a{color:#1d1d1f;text-decoration:underline;text-decoration-color:var(--gold-ink);text-underline-offset:3px}
-.fb .legal-links a{margin-left:14px;display:inline-block;padding:4px 0}
+.fb .legal-links{display:inline-flex;flex-wrap:wrap;column-gap:14px;margin-left:14px}
+.fb .legal-links a{display:inline-block;padding:4px 0}
+@media(max-width:600px){.fb .legal-links{display:flex;margin-left:0}}
 .fb .legal-links a:hover{color:#1d1d1f;text-decoration:underline}
 /* Student Life photo gallery + viewer */
 .gfilter{display:flex;flex-wrap:wrap;gap:8px;margin-top:5vh}

@@ -385,10 +385,10 @@ const avg = Math.round(gr.reduce((a, g) => a + g.p, 0) / gr.length);
 const att = attendanceOf(c); const pct = (att.present / (att.present + att.absent) * 100).toFixed(0);
 return `${kidBar()}
 <div class="welcome"><div class="img" style="background-image:url(../img/${c.division === 'lower' ? '6' : '3'}-800.webp)"></div>
-<div class="eyebrow">${esc(t('greet.afternoon'))}</div><h2>${esc(t('home.welcomeParent'))}</h2>
-<p>${esc(t('home.studentLine', { name: c.name, grade: gradeTxt(c), id: c.id }))}</p>
-<div class="qa"><button onclick="go('doc')">${esc(t('qa.requestCert'))}</button><button onclick="go('msg')">${esc(t('qa.messageTeacher'))}</button><button onclick="go('acad')">${esc(t('qa.viewGrades'))}</button></div></div>
-<div class="grid3" style="margin-bottom:24px">
+<h2>${esc(c.name)}</h2>
+<p>${esc(t('home.studentLine', { grade: gradeTxt(c), id: c.id }))}</p>
+<div class="qa"><button class="pri" onclick="go('acad')">${esc(t('qa.viewGrades'))}</button><button onclick="go('msg')">${esc(t('qa.messageTeacher'))}</button></div></div>
+<div class="grid3 kpis" style="margin-bottom:24px">
 <div class="box kpi"><span>${esc(t('kpi.average'))}</span><b>${avg}%</b><small>${esc(t('kpi.acrossCourses', { n: gr.length }))}</small></div>
 <div class="box kpi"><span>${esc(t('kpi.attendance'))}</span><b>${pct}%</b><small>${esc(t('kpi.absences', { n: att.absent }))}</small></div>
 <div class="box kpi"><span>${esc(t('kpi.unread'))}</span><b>${ua}</b><small><a href="#" onclick="go('ann');return false">${esc(t('kpi.readNow'))}</a></small></div>
@@ -448,9 +448,9 @@ sched: () => schTeacherDemoView(),
 home() {
 const um = myThreads().filter(x => x.unreadT).length;
 return `<div class="welcome"><div class="img" style="background-image:url(../img/2-800.webp)"></div>
-<div class="eyebrow">${esc(t('t.eyebrow'))}</div><h2>${esc(t('t.welcome'))}</h2><p>${esc(t('t.welcomeSub'))}</p>
-<div class="qa"><button onclick="go('att')">${esc(t('qa.attendance'))}</button><button onclick="go('acad')">${esc(t('qa.gradebook'))}</button><button onclick="go('ann')">${esc(t('qa.postNotice'))}</button><button onclick="go('msg')">${esc(t('qa.openMessages'))}</button></div></div>
-<div class="grid3" style="margin-bottom:24px">
+<h2>${esc(fmt.long(localISO().slice(0, 10)))}</h2><p>${esc(t('t.welcomeSub'))}</p>
+<div class="qa"><button class="pri" onclick="go('att')">${esc(t('qa.attendance'))}</button><button onclick="go('acad')">${esc(t('qa.gradebook'))}</button></div></div>
+<div class="grid3 kpis" style="margin-bottom:24px">
 <div class="box kpi"><span>${esc(t('kpi.students'))}</span><b>${S.gradebook.students.length}</b><small>${esc(t('t.period', { course: S.gradebook.course, n: S.gradebook.period }))}</small></div>
 <div class="box kpi"><span>${esc(t('kpi.unreadMsgs'))}</span><b>${um}</b><small>${esc(t('kpi.unreadMsgsSub'))}</small></div>
 <div class="box kpi"><span>${esc(t('kpi.noticesPosted'))}</span><b>${S.announcements.length}</b><small>${esc(t('kpi.thisMonth'))}</small></div>
@@ -634,9 +634,9 @@ const A = {
 home() {
 const pend = S.requests.filter(r => r.status < 2).length, issued = S.requests.filter(r => r.status === 2).length;
 return `<div class="welcome"><div class="img" style="background-image:url(../img/0-800.webp)"></div>
-<div class="eyebrow">${esc(t('a.eyebrow'))}</div><h2>${esc(t('a.welcome'))}</h2><p>${esc(t('t.welcomeSub'))}</p>
-<div class="qa"><button onclick="go('doc')">${esc(t('qa.reviewRequests'))}</button><button onclick="go('people')">${esc(t('qa.invite'))}</button><button onclick="go('ann')">${esc(t('qa.postNotice'))}</button><button onclick="go('msg')">${esc(t('qa.openMessages'))}</button></div></div>
-<div class="grid3" style="margin-bottom:24px">
+<h2>${esc(fmt.long(localISO().slice(0, 10)))}</h2><p>${esc(t('t.welcomeSub'))}</p>
+<div class="qa"><button class="pri" onclick="go('doc')">${esc(t('qa.reviewRequests'))}</button><button onclick="go('people')">${esc(t('qa.invite'))}</button></div></div>
+<div class="grid3 kpis" style="margin-bottom:24px">
 <div class="box kpi"><span>${esc(t('kpi.pending'))}</span><b>${pend}</b><small>${esc(t('kpi.pendingSub'))}</small></div>
 <div class="box kpi"><span>${esc(t('kpi.issued'))}</span><b>${issued}</b><small>${esc(t('kpi.issuedSub'))}</small></div>
 <div class="box kpi"><span>${esc(t('kpi.noticesPosted'))}</span><b>${S.announcements.length}</b><small>${esc(t('kpi.thisMonth'))}</small></div>

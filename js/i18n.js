@@ -94,7 +94,7 @@ const I18N = (() => {
   const fmt = {
     day: iso => new Intl.DateTimeFormat(loc(), { month: 'short', day: 'numeric' }).format(toDate(iso)),
     dayNum: iso => String(toDate(iso).getDate()).padStart(2, '0'),
-    mon: iso => new Intl.DateTimeFormat(loc(), { month: 'short' }).format(toDate(iso)).replace('.', '').toUpperCase(),
+    mon: iso => new Intl.DateTimeFormat(loc(), { month: 'short' }).format(toDate(iso)).replace('.', ''),
     time: iso => new Intl.DateTimeFormat(loc(), { hour: 'numeric', minute: '2-digit' }).format(toDate(iso)),
     long: iso => new Intl.DateTimeFormat(loc(), { year: 'numeric', month: 'long', day: 'numeric' }).format(toDate(iso))
   };

@@ -205,3 +205,29 @@ test('home: on a wide screen the four division tiles sit centered, without arrow
   expect(Math.abs(r.left - (r.vw - r.last))).toBeLessThanOrEqual(2);
   await expect(page.locator('.tnav')).toBeHidden();
 });
+
+test('about: accreditation shows the Cognia record, counters and member logos in every language', async ({ page }) => {
+  for (const [lang, n] of [['en', '40,000'], ['es', '40.000'], ['ko', '40,000']]) {
+    await open(page, 'about/', lang);
+    const seal = page.locator('#accreditation .seal');
+    await seal.scrollIntoViewIfNeeded();
+    await expect(seal.locator('a[href="https://home.cognia.org/registry"]')).toBeVisible();
+    await expect(seal.locator('[data-count="40000"]')).toHaveText(n, { timeout: 5000 });
+    await expect(seal.locator('[data-count="1895"]')).toHaveText('1895', { timeout: 5000 });
+  }
+  const logos = page.locator('#accreditation .org img');
+  await logos.last().scrollIntoViewIfNeeded();
+  for (const img of await logos.all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
+  }
+});
+
+test('academics: every graduation subject lists its courses', async ({ page }) => {
+  await open(page, 'academics/', 'en');
+  const rows = page.locator('#upper .cmap > div');
+  await expect(rows).toHaveCount(11);
+  for (const row of await rows.all()) await expect(row.locator('li').first()).not.toBeEmpty();
+  await expect(page.locator('#upper .cmap b')).toHaveText(['4', '4', '4', '4', '2+', '2', '1', '½', '1', '1', '2½']);
+  await expect(page.locator('#dual .list > div')).toHaveCount(5);
+});

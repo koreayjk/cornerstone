@@ -49,5 +49,10 @@ $$('video').forEach(v=>{if(reduceMotion){v.autoplay=false;v.pause();v.preload='n
 function openMenu(){const m=$('#mnav');m._back=document.activeElement;m.classList.add('open');$('.burger').setAttribute('aria-expanded','true');m.querySelector('.mclose').focus()}
 function closeMenu(){const m=$('#mnav');if(!m.classList.contains('open'))return;m.classList.remove('open');$('.burger').setAttribute('aria-expanded','false');if(m._back&&m._back.focus)m._back.focus()}
 addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+// counters: [data-count] numbers count up once when they scroll into view, in the page language's format
+function fmtCount(el,v){const l=typeof I18N!=='undefined'?(I18N.lang==='zh'?'zh-Hans':I18N.lang):'en';el.textContent=new Intl.NumberFormat(l,{useGrouping:!el.hasAttribute('data-plain')}).format(Math.round(v))}
+const cio=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const el=e.target,n=+el.dataset.count,t0=performance.now(),d=1600;cio.unobserve(el);el._done=false;
+const step=t=>{const k=Math.min(1,(t-t0)/d);const s0=el.hasAttribute('data-plain')?n-100:0;fmtCount(el,s0+(n-s0)*(1-Math.pow(1-k,4)));if(k<1)requestAnimationFrame(step);else el._done=true};requestAnimationFrame(step)}),{threshold:.6});
+$$('[data-count]').forEach(el=>{if(reduceMotion)fmtCount(el,+el.dataset.count);else{fmtCount(el,el.hasAttribute('data-plain')?+el.dataset.count-100:0);el._done=false;cio.observe(el)}});
 // language change: re-split the statement and refresh scroll-driven state
-if(typeof I18N!=='undefined')I18N.onChange(()=>{splitLit();onScroll()});
+if(typeof I18N!=='undefined')I18N.onChange(()=>{splitLit();onScroll();$$('[data-count]').forEach(el=>{if(el._done!==false)fmtCount(el,+el.dataset.count)})});

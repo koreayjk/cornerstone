@@ -58,7 +58,7 @@
 .tiles .hd{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-bottom:50px}
 .tiles h3{font-size:clamp(40px,5.6vw,80px);line-height:1;letter-spacing:-.045em;font-weight:600}
 .tiles .hd p{max-width:360px;color:#6e6e73;font-size:17px;line-height:1.5}
-.track{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 max(28px,calc((100vw - 1180px)/2 + 28px)) 30px;scrollbar-width:none}
+.track{--pad:max(28px,calc((100vw - 1180px)/2 + 28px));display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 var(--pad) 30px;scroll-padding-inline:var(--pad);scrollbar-width:none}
 .track::-webkit-scrollbar{display:none}
 .tile{flex:none;width:min(78vw,400px);height:620px;border-radius:28px;overflow:hidden;position:relative;scroll-snap-align:start;color:#fff;transition:transform .6s var(--ease)}
 .tile:hover{transform:scale(1.015)}

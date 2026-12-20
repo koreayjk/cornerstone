@@ -178,3 +178,17 @@ test('footer: Staff sign-in opens the portal with the school-account form open',
   await expect(page).toHaveURL(/portal\/#signin$/);
   await expect(page.locator('#signin')).toHaveAttribute('open', '');
 });
+
+test('home: the division tiles start in line with the heading, also after scrolling back', async ({ page }) => {
+  await open(page, '', 'en');
+  await page.locator('#track').scrollIntoViewIfNeeded();
+  const pos = () => page.evaluate(() => [document.querySelector('.tiles .hd h3').getBoundingClientRect().left, document.querySelector('#track .tile').getBoundingClientRect().left].map(Math.round));
+  let [h, t] = await pos();
+  expect(t).toBe(h);
+  await page.evaluate(() => document.querySelector('#track').scrollBy({ left: 500 }));
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('#track').scrollBy({ left: -2000 }));
+  await page.waitForTimeout(300);
+  [h, t] = await pos();
+  expect(t).toBe(h);
+});

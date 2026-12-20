@@ -130,6 +130,8 @@ Every test imports `test` from `tests/fixtures.js`, which answers all Supabase r
   - May 2015: first graduating class.
   - Graduates have gone on to Texas A&M, Harding University and Blinn College.
 - Accreditation: Cognia / AdvancED (formerly SACS). Memberships: TCSA, NCSA, PSIA, TCAL, NHS, NJHS. Stanford Achievement Test results are in the top 10% nationally.
+  - Cognia's public registry (home.cognia.org/registry, checked 2026-12-20) lists "Brazos Valley Cornerstone Christian Academy": Accredited, initial accreditation 2005, grades K–12. About → Accreditation shows this record with a link to the registry, Cognia's figures (40,000 institutions, 100 countries; SACS founded 1895, from cognia.org) as counters (`[data-count]` in `js/site.js`), and the members' logos in `img/logos/` (taken from each organization's site; no logo for TCSA or TCAL) <!-- VERIFY: memberships current and logo use allowed -->.
+  - Graduation requirements on Academics → Upper Grades list every course from `files/graduation-requirements.pdf`, with dual credit and AP marked; Dual Credit lists the college-credit courses. High school textbooks are not known (the K–5 and middle school curricula come from the old site).
 - Academics:
   - Core subjects in the morning; Bible, computers, Spanish, art, music and PE in the afternoon.
   - Middle school electives include Spanish, ASL, band and athletics.

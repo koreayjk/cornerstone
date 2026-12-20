@@ -40,7 +40,7 @@ async function layoutIssues(page, scope = 'body') {
       const r = e.getBoundingClientRect();
       return r.width && r.right > w + 1 && !e.closest('.track,.scene,.subnav,.dd,.tbl-wrap,.th-list') && getComputedStyle(e).position !== 'fixed';
     }).slice(0, 3).map(e => `wide: ${e.tagName.toLowerCase()}.${e.className}`);
-    const keys = [...root.querySelectorAll('*')].filter(e => e.children.length === 0 && /^[a-z0-9-]+\.[a-zA-Z0-9_.-]+$/.test(e.textContent.trim()))
+    const keys = [...root.querySelectorAll('*')].filter(e => e.children.length === 0 && /^[a-z][a-z0-9-]*\.[a-zA-Z0-9_.-]+$/.test(e.textContent.trim()))
       .slice(0, 5).map(e => `untranslated key: ${e.textContent.trim()}`);
     return overflow.concat(wide, keys);
   }, scope);

@@ -381,14 +381,15 @@ html.i18n-pending body{visibility:hidden}
 .btn[download],.btn[href*="forms/"],#calIcs{white-space:normal;max-width:100%}
 /* graduation credits */
 .sec h3.sub{font-size:19px;font-weight:600;letter-spacing:-.01em;margin-top:56px}
-.creds{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:16px}
-.creds div{border-radius:18px;padding:18px 20px}
-.sec.lt .creds div{background:#fff}.sec.dk .creds div{background:#141416}
-.creds b{display:block;font-family:var(--serif);font-size:34px;letter-spacing:-.04em;font-weight:600;line-height:1}
-.sec.lt .creds b{color:var(--gold-ink)}.sec.dk .creds b{color:var(--gold2)}
-.creds span{display:block;font-size:14px;margin-top:8px}
-.sec.lt .creds span{color:#6e6e73}.sec.dk .creds span{color:#a1a1a6}
-@media (max-width:900px){.creds{grid-template-columns:repeat(2,1fr)}}
+.cmap{margin-top:20px;border-top:1px solid #d2d2d7;display:grid;grid-template-columns:1fr 1fr;column-gap:48px}
+.cmap>div{display:grid;grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto 1fr;align-content:start;column-gap:12px;padding:22px 0;border-bottom:1px solid #d2d2d7}
+.cmap b{grid-row:span 2;font-family:var(--serif);font-size:40px;letter-spacing:-.04em;font-weight:600;line-height:1;color:var(--gold-ink);font-variant-numeric:tabular-nums}
+.cmap h4{font-size:19px;font-weight:600;letter-spacing:-.01em}
+.cmap ul{list-style:none;margin-top:6px;font-size:15px;line-height:1.6;color:#6e6e73;display:flex;flex-wrap:wrap;gap:2px 18px}
+.cmap li{max-width:100%}
+.cmap em{font-style:normal;font-size:12px;font-weight:600;color:var(--gold-ink);margin-left:4px;white-space:nowrap}
+.sec.dk .cmap{border-color:var(--lineL)}.sec.dk .cmap>div{border-color:var(--lineL)}
+@media (max-width:900px){.cmap{grid-template-columns:1fr}.cmap>div{grid-template-columns:56px minmax(0,1fr)}.cmap b{font-size:34px}}
 /* Welcome Back video in the gallery */
 .gvid{margin-top:6vh}
 .gv-play,.gvid video{display:block;position:relative;width:100%;aspect-ratio:16/9;border:0;padding:0;border-radius:24px;overflow:hidden;background:#141416;cursor:pointer}
@@ -482,9 +483,36 @@ footer .seal{display:block;width:72px;height:auto;border-radius:50%}
 /* about: what accreditation means, memberships */
 .acc-h{font-family:var(--serif);font-size:clamp(24px,2.6vw,32px);letter-spacing:-.03em;font-weight:600;margin-top:9vh}
 .acc-why{margin-top:24px}
-.acc-list div span:first-child{font-weight:600;flex:none;min-width:110px}
-.acc-list div span:last-child{text-align:right;color:#6e6e73}
-@media (max-width:640px){.acc-list div{flex-direction:column;gap:4px}.acc-list div span:last-child{text-align:left}}
+.seal{margin-top:8vh;background:#0A0A0B;color:#F5F5F7;border-radius:28px;padding:clamp(28px,4.5vw,56px)}
+.seal-top{display:flex;align-items:center;justify-content:space-between;gap:16px 24px;flex-wrap:wrap}
+.seal-top img{height:40px;width:auto}
+.seal-st{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:8px 16px 8px 12px}
+.seal-st svg{width:18px;height:18px;color:var(--gold2)}
+.seal-facts{display:grid;grid-template-columns:repeat(4,1fr);margin-top:36px;border-top:1px solid rgba(255,255,255,.16)}
+.seal-facts div{padding:20px 20px 0 0}
+.seal-facts dt{font-size:13px;color:#a1a1a6}
+.seal-facts dd{font-size:clamp(18px,1.8vw,22px);font-weight:600;letter-spacing:-.01em;margin-top:4px}
+.seal-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:clamp(40px,6vw,72px)}
+.seal-nums b{display:block;font-family:var(--serif);font-size:clamp(48px,6.4vw,92px);letter-spacing:-.05em;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.seal-nums div:first-child b{color:var(--gold2)}
+.seal-nums span{display:block;color:#a1a1a6;font-size:15px;line-height:1.45;margin-top:12px;max-width:260px}
+.seal-link{margin-top:clamp(32px,4.5vw,48px);font-size:14px;color:#a1a1a6;line-height:1.6}
+.seal-link a{color:#F5F5F7;font-weight:600;font-size:15px;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:4px;margin-right:6px}
+.seal-link a:hover{text-decoration-color:var(--gold2)}
+.seal-link a>span:last-child{text-decoration:none;display:inline-block;margin-left:2px}.seal-link>span{display:block;margin-top:4px}
+.seal+.pics{margin-top:16px}
+.orgs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:24px}
+.org{background:#fff;border-radius:24px;padding:28px}
+.org .lg{height:64px;display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.org .lg img{height:60px;width:auto;max-width:100%}
+.org .lg img[src*=ncsa]{height:48px}
+.org .lg.two{background:#1d1d1f;border-radius:16px;padding:6px 18px;width:max-content;gap:16px}.org .lg.two img{height:52px}
+.org .lg.txt{width:max-content;background:#1d1d1f;color:#F5F5F7;border-radius:16px;padding:0 18px;font-family:var(--serif);font-size:24px;font-weight:600;letter-spacing:-.03em}
+.org b{display:block;font-size:19px;font-weight:600;letter-spacing:-.01em}
+.org span{display:block;font-size:14px;color:#6e6e73;margin-top:2px}
+.org p{font-size:15px;line-height:1.5;color:#1d1d1f;margin-top:14px}
+@media (max-width:900px){.orgs{grid-template-columns:1fr 1fr}.seal-facts{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.orgs,.seal-nums{grid-template-columns:1fr}.seal-nums{gap:28px}}
 /* school calendar (student-life/#calendar) */
 .cal{margin-top:7vh}
 .cal-months{display:flex;flex-wrap:wrap;gap:8px}

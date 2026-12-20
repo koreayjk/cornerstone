@@ -192,3 +192,16 @@ test('home: the division tiles start in line with the heading, also after scroll
   [h, t] = await pos();
   expect(t).toBe(h);
 });
+
+test('home: on a wide screen the four division tiles sit centered, without arrows', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'wide window');
+  await page.setViewportSize({ width: 1900, height: 1000 });
+  await open(page, '', 'en');
+  await page.locator('#track').scrollIntoViewIfNeeded();
+  const r = await page.evaluate(() => {
+    const t = [...document.querySelectorAll('#track .tile')].map(e => e.getBoundingClientRect());
+    return { left: t[0].left, last: t[t.length - 1].right, vw: document.documentElement.clientWidth };
+  });
+  expect(Math.abs(r.left - (r.vw - r.last))).toBeLessThanOrEqual(2);
+  await expect(page.locator('.tnav')).toBeHidden();
+});
